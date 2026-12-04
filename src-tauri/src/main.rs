@@ -131,7 +131,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.0.9".to_string()
+    "2.1.0".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -630,7 +630,7 @@ async fn download_and_launch_update(
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.0.9")
+        .user_agent("FlowDown-Updater/2.1.0")
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -766,6 +766,19 @@ impl Default for WindowState {
 }
 
 static LAST_WINDOW_SAVE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static WINDOW_STATE_RESTORED: AtomicBool = AtomicBool::new(false);
+static CACHED_WINDOW_STATE: std::sync::OnceLock<std::sync::Mutex<WindowState>> = std::sync::OnceLock::new();
+
+fn get_cached_window_state() -> &'static std::sync::Mutex<WindowState> {
+    CACHED_WINDOW_STATE.get_or_init(|| {
+        let path = get_window_state_path();
+        let initial = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|d| serde_json::from_str::<WindowState>(&d).ok())
+            .unwrap_or_default();
+        std::sync::Mutex::new(initial)
+    })
+}
 
 fn get_window_state_path() -> PathBuf {
     let base = directories::ProjectDirs::from("com", "zsoftwarelabs", "FlowDown")
@@ -780,6 +793,10 @@ fn restore_window_state(win: &tauri::WebviewWindow) {
     let path = get_window_state_path();
     if let Ok(data) = std::fs::read_to_string(&path) {
         if let Ok(state) = serde_json::from_str::<WindowState>(&data) {
+            if let Ok(mut cached) = get_cached_window_state().lock() {
+                *cached = state.clone();
+            }
+
             let width = state.width.max(800);
             let height = state.height.max(500);
 
@@ -814,14 +831,40 @@ fn restore_window_state(win: &tauri::WebviewWindow) {
             }
         }
     }
+    WINDOW_STATE_RESTORED.store(true, Ordering::SeqCst);
 }
 
 fn save_window_state(win: &tauri::Window, force: bool) {
-    if let Ok(is_minimized) = win.is_minimized() {
-        if is_minimized {
-            return;
-        }
+    if !WINDOW_STATE_RESTORED.load(Ordering::SeqCst) {
+        return;
     }
+
+    let is_minimized = win.is_minimized().unwrap_or(false);
+    let is_max = win.is_maximized().unwrap_or(false);
+
+    let snapshot = {
+        let Ok(mut state) = get_cached_window_state().lock() else {
+            return;
+        };
+
+        if !is_minimized {
+            state.maximized = is_max;
+            if !is_max {
+                if let Ok(pos) = win.outer_position() {
+                    state.x = pos.x;
+                    state.y = pos.y;
+                }
+                if let Ok(size) = win.inner_size() {
+                    if size.width >= 600 && size.height >= 400 {
+                        state.width = size.width;
+                        state.height = size.height;
+                    }
+                }
+            }
+        }
+
+        state.clone()
+    };
 
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -836,31 +879,8 @@ fn save_window_state(win: &tauri::Window, force: bool) {
     }
     LAST_WINDOW_SAVE_MS.store(now, Ordering::Relaxed);
 
-    let is_max = win.is_maximized().unwrap_or(false);
     let path = get_window_state_path();
-
-    let mut current_state = if let Ok(data) = std::fs::read_to_string(&path) {
-        serde_json::from_str::<WindowState>(&data).unwrap_or_default()
-    } else {
-        WindowState::default()
-    };
-
-    current_state.maximized = is_max;
-
-    if !is_max {
-        if let Ok(pos) = win.outer_position() {
-            current_state.x = pos.x;
-            current_state.y = pos.y;
-        }
-        if let Ok(size) = win.outer_size() {
-            if size.width >= 600 && size.height >= 400 {
-                current_state.width = size.width;
-                current_state.height = size.height;
-            }
-        }
-    }
-
-    if let Ok(serialized) = serde_json::to_string_pretty(&current_state) {
+    if let Ok(serialized) = serde_json::to_string_pretty(&snapshot) {
         let _ = std::fs::write(&path, serialized);
     }
 }
@@ -872,7 +892,9 @@ fn main() {
             tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) => {
                 save_window_state(window, false);
             }
-            tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
+            tauri::WindowEvent::Focused(false)
+            | tauri::WindowEvent::CloseRequested { .. }
+            | tauri::WindowEvent::Destroyed => {
                 save_window_state(window, true);
             }
             _ => {}

@@ -131,7 +131,7 @@ impl HttpSettings {
             "Edge" => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0".to_string(),
             "curl" | "cURL" => "curl/8.10.1".to_string(),
             "Custom" if !self.custom_user_agent.trim().is_empty() => self.custom_user_agent.clone(),
-            _ => "FlowDown/2.0.9 (RustCore)".to_string(),
+            _ => "FlowDown/2.1.0 (RustCore)".to_string(),
         }
     }
 
@@ -183,11 +183,32 @@ pub struct DaemonConfig {
     pub system: SystemSettings,
 }
 
+pub fn default_os_download_dir() -> PathBuf {
+    directories::UserDirs::new()
+        .and_then(|u| u.download_dir().map(|p| p.to_path_buf()))
+        .or_else(|| directories::UserDirs::new().map(|u| u.home_dir().join("Downloads")))
+        .unwrap_or_else(|| PathBuf::from("./downloads"))
+}
+
+pub fn is_placeholder_or_foreign_path(path: &Path) -> bool {
+    let s = path.to_string_lossy().trim().to_lowercase();
+    if s.is_empty() {
+        return true;
+    }
+    let normalized = s.replace('\\', "/");
+    normalized.starts_with("/users/user/")
+        || normalized == "/users/user"
+        || normalized.starts_with("/home/user/")
+        || normalized == "/home/user"
+        || normalized.contains(":/users/user/")
+        || normalized.ends_with(":/users/user")
+        || normalized.contains(":/users/alvin/")
+        || normalized.ends_with(":/users/alvin")
+}
+
 impl Default for DaemonConfig {
     fn default() -> Self {
-        let home = directories::UserDirs::new()
-            .and_then(|u| u.download_dir().map(|p| p.to_path_buf()))
-            .unwrap_or_else(|| PathBuf::from("./downloads"));
+        let home = default_os_download_dir();
 
         let sock = if cfg!(windows) {
             PathBuf::from(r"\\.\pipe\flowdownd")
@@ -214,8 +235,15 @@ impl DaemonConfig {
         path: P,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         if path.as_ref().exists() {
-            let content = tokio::fs::read_to_string(path).await?;
-            let cfg: DaemonConfig = serde_json::from_str(&content)?;
+            let content = tokio::fs::read_to_string(&path).await?;
+            let mut cfg: DaemonConfig = serde_json::from_str(&content)?;
+            let os_dl = default_os_download_dir();
+            if is_placeholder_or_foreign_path(&cfg.download_directory)
+                || tokio::fs::create_dir_all(&cfg.download_directory).await.is_err()
+            {
+                cfg.download_directory = os_dl;
+                let _ = cfg.save_to_file(&path).await;
+            }
             Ok(cfg)
         } else {
             let default_cfg = Self::default();

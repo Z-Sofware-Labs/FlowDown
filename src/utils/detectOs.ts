@@ -70,7 +70,7 @@ export function getDefaultUserHome(os: OsStyle = detectHostOs()): string {
 export function isPlaceholderDownloadPath(pathStr?: string | null): boolean {
   if (!pathStr || !pathStr.trim()) return true;
   const trimmed = pathStr.trim();
-  return /^(?:[a-zA-Z]:\\Users\\user|\/Users\/user|\/home\/user)(?:[\\/]|$)/i.test(trimmed);
+  return /^(?:[a-zA-Z]:\\Users\\(?:user|Alvin)|\/Users\/user|\/home\/user)(?:[\\/]|$)/i.test(trimmed);
 }
 
 /**
@@ -90,7 +90,7 @@ export function getDefaultDownloadPath(os: OsStyle = detectHostOs()): string {
   }
   switch (os) {
     case 'windows':
-      return 'C:\\Users\\Alvin\\Downloads';
+      return 'C:\\Users\\user\\Downloads';
     case 'macos':
       return '/Users/user/Downloads';
     case 'linux':

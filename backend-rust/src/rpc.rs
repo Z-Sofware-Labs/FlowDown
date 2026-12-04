@@ -96,7 +96,7 @@ impl RpcDispatcher {
             "core.getVersion" => Ok(json!({
                 "daemon": "flowdownd",
                 "app": "FlowDown",
-                "version": "2.0.9",
+                "version": "2.1.0",
                 "protocol": "jsonrpc-2.0",
                 "os": std::env::consts::OS,
                 "arch": std::env::consts::ARCH
@@ -182,11 +182,11 @@ impl RpcDispatcher {
                 let obfuscation_level = 1u8;
                 let save_path = {
                     let cfg = self.config.read().await;
-                    p.get("save_path")
-                        .and_then(|v| v.as_str())
-                        .filter(|s| !s.trim().is_empty())
-                        .map(PathBuf::from)
-                        .unwrap_or_else(|| cfg.download_directory.clone())
+                    resolve_writable_save_path(
+                        p.get("save_path").and_then(|v| v.as_str()),
+                        &cfg.download_directory,
+                    )
+                    .await
                 };
 
                 let item = self
@@ -248,11 +248,11 @@ impl RpcDispatcher {
                     .clamp(1, 4) as u8;
                 let save_path = {
                     let cfg = self.config.read().await;
-                    p.get("save_path")
-                        .and_then(|v| v.as_str())
-                        .filter(|s| !s.trim().is_empty())
-                        .map(PathBuf::from)
-                        .unwrap_or_else(|| cfg.download_directory.clone())
+                    resolve_writable_save_path(
+                        p.get("save_path").and_then(|v| v.as_str()),
+                        &cfg.download_directory,
+                    )
+                    .await
                 };
 
                 let item = self
@@ -300,11 +300,11 @@ impl RpcDispatcher {
                     .clamp(1, 4) as u8;
                 let save_path = {
                     let cfg = self.config.read().await;
-                    p.get("save_path")
-                        .and_then(|v| v.as_str())
-                        .filter(|s| !s.trim().is_empty())
-                        .map(PathBuf::from)
-                        .unwrap_or_else(|| cfg.download_directory.clone())
+                    resolve_writable_save_path(
+                        p.get("save_path").and_then(|v| v.as_str()),
+                        &cfg.download_directory,
+                    )
+                    .await
                 };
 
                 let raw_bytes = if let Some(b64) = p.get("content_base64").and_then(|v| v.as_str()) {
@@ -1075,8 +1075,8 @@ impl RpcDispatcher {
             "system.updates.check" => Ok(json!({
                 "success": true,
                 "app": "FlowDown",
-                "currentVersion": "2.0.9",
-                "latestVersion": "2.0.9",
+                "currentVersion": "2.1.0",
+                "latestVersion": "2.1.0",
                 "channel": "stable",
                 "isUpToDate": true,
                 "releaseDate": "2026-11-19",
@@ -1553,4 +1553,31 @@ fn register_os_associations(torrents: bool, magnets: bool) -> Value {
         "customIcon": torrent_icon_val,
         "message": message
     })
+}
+
+async fn resolve_writable_save_path(requested: Option<&str>, default_dir: &Path) -> PathBuf {
+    let os_dl = crate::config::default_os_download_dir();
+    let fallback = if !crate::config::is_placeholder_or_foreign_path(default_dir)
+        && tokio::fs::create_dir_all(default_dir).await.is_ok()
+    {
+        default_dir.to_path_buf()
+    } else {
+        let _ = tokio::fs::create_dir_all(&os_dl).await;
+        os_dl
+    };
+
+    let Some(raw) = requested.map(str::trim).filter(|s| !s.is_empty()) else {
+        return fallback;
+    };
+
+    let candidate = PathBuf::from(raw);
+    if crate::config::is_placeholder_or_foreign_path(&candidate) {
+        return fallback;
+    }
+
+    if tokio::fs::create_dir_all(&candidate).await.is_ok() {
+        candidate
+    } else {
+        fallback
+    }
 }
