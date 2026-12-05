@@ -20,7 +20,7 @@
   },
   "bandwidthLimits": {
     "globalDownloadLimit": 0,
-    "globalUploadLimit": 0,
+    "globalUploadLimit": 5120,
     "altSpeedActive": false,
     "altDownloadLimit": 2048,
     "altUploadLimit": 512,
@@ -46,7 +46,7 @@
     "portHopping": true,
     "stealthPortMin": 49152,
     "stealthPortMax": 65535,
-    "currentStealthPort": 55732,
+    "currentStealthPort": 52841,
     "dpiEvasionProfile": "ISP Deep Inspection",
     "fecOverheadRatio": 0.04,
     "packetPaddingJitterMs": 14,

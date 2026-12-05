@@ -148,13 +148,13 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
       className={`cursor-pointer transition-colors ${
         isSelected
           ? tor.isMissing
-            ? 'bg-rose-900/60 text-white border-l-2 border-l-rose-500'
-            : 'qt-selected-row text-white'
+            ? 'bg-[#FFEBE9] dark:bg-rose-900/60 text-[#CF222E] dark:text-white border-l-2 border-l-[#CF222E]'
+            : 'qt-selected-row'
           : tor.isMissing
-          ? 'bg-rose-950/25 hover:bg-rose-900/35 text-rose-300 border-l-2 border-l-rose-500/80'
+          ? 'bg-[#FFEBE9] hover:bg-[#FFDCE0] text-[#CF222E] dark:bg-rose-950/25 dark:hover:bg-rose-900/35 dark:text-rose-300 border-l-2 border-l-[#CF222E]/80'
           : isEven
-          ? 'bg-[var(--os-bg-content)] hover:bg-[var(--os-bg-hover)]'
-          : 'bg-[var(--os-bg-alt)] hover:bg-[var(--os-bg-hover)]'
+          ? 'bg-[var(--os-bg-content)] hover:bg-[var(--os-bg-row-hover)] active:bg-[var(--os-bg-row-pressed)]'
+          : 'bg-[var(--os-bg-alt)] hover:bg-[var(--os-bg-row-hover)] active:bg-[var(--os-bg-row-pressed)]'
       }`}
     >
       {columnOrder.map((colId) => {
@@ -164,18 +164,18 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
               <td key={colId} className={`${cellPad} font-medium overflow-hidden`}>
                 <div className="flex items-center gap-2 min-w-0">
                   {tor.isMissing ? (
-                    <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-rose-500 animate-pulse'}`} />
+                    <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400 animate-pulse'}`} />
                   ) : tor.isHttpSegmented ? (
-                    <Globe className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                    <Globe className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[#1A7F37] dark:text-emerald-400'}`} />
                   ) : (
-                    <FileText className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-[var(--os-accent)]'}`} />
+                    <FileText className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[var(--os-accent)]'}`} />
                   )}
                   <span
                     className={`truncate text-[11px] ${
                       tor.isMissing
                         ? isSelected
-                          ? 'text-white line-through opacity-90'
-                          : 'text-rose-400 line-through opacity-85'
+                          ? 'text-[#CF222E] dark:text-white line-through opacity-90'
+                          : 'text-[#CF222E] dark:text-rose-400 line-through opacity-90'
                         : ''
                     }`}
                     title={tor.isMissing ? `${tor.name} (File missing or deleted from disk)` : tor.name}
@@ -183,7 +183,7 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                     {tor.name}
                   </span>
                   {tor.isMissing && (
-                    <span className="shrink-0 text-[9px] px-1 py-0.5 rounded font-mono font-semibold uppercase bg-rose-500/20 text-rose-400 border border-rose-500/40">
+                    <span className="shrink-0 text-[9px] px-1 py-0.5 rounded font-mono font-semibold uppercase bg-[#FFEBE9] text-[#CF222E] border border-[#CF222E]/40 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40">
                       Missing
                     </span>
                   )}
@@ -193,31 +193,54 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
 
           case 'size':
             return (
-              <td key={colId} className={`${cellPad} text-right font-mono text-[11px] truncate ${isSelected ? 'text-white' : 'text-[var(--os-text)]'}`}>
+              <td key={colId} className={`${cellPad} text-right font-mono text-[11px] truncate ${tor.isMissing ? (isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400') : isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[var(--os-text)]'}`}>
                 {formatBytes(tor.size)}
               </td>
             );
 
-          case 'progress':
+          case 'progress': {
+            const pct = Math.max(0, Math.min(100, tor.progress));
             return (
               <td key={colId} className={`${cellPad} overflow-hidden`}>
-                <div className="relative w-full h-3.5 bg-[var(--os-bg-alt)] rounded-xs overflow-hidden border border-[var(--os-border)]">
+                <div
+                  className={`relative w-full h-3.5 rounded-xs overflow-hidden border ${
+                    tor.isMissing
+                      ? 'bg-[#FFEBE9] dark:bg-rose-950/50 border-[#CF222E]/60 dark:border-rose-500/60'
+                      : 'bg-[var(--os-progress-track)] border-[var(--os-border)]'
+                  }`}
+                >
                   <div
                     className={`h-full transition-all duration-300 ${
-                      tor.status === 'stealth_active'
-                        ? 'bg-emerald-600 dark:bg-emerald-500'
+                      tor.isMissing
+                        ? 'bg-[#CF222E] dark:bg-rose-600'
+                        : tor.status === 'stealth_active'
+                        ? 'bg-[#1A7F37] dark:bg-emerald-500'
                         : tor.status === 'throttled'
-                        ? 'bg-rose-600'
+                        ? 'bg-[#CF222E] dark:bg-rose-600'
                         : 'bg-[var(--os-accent)]'
                     }`}
-                    style={{ width: `${Math.min(100, tor.progress)}%` }}
+                    style={{ width: `${pct}%` }}
                   />
-                  <span className="absolute inset-0 flex items-center justify-center text-[9px] font-mono font-semibold text-[var(--os-text)] drop-shadow-2xs">
+                  {/* Unfilled track label */}
+                  <span
+                    className={`absolute inset-0 flex items-center justify-center text-[9px] font-mono font-semibold select-none ${
+                      tor.isMissing ? 'text-[#CF222E] dark:text-rose-300' : 'text-[var(--os-text)]'
+                    }`}
+                    style={{ clipPath: `inset(0 0 0 ${pct}%)` }}
+                  >
+                    {tor.progress.toFixed(1)}%
+                  </span>
+                  {/* Filled bar label (always crisp white over filled bar) */}
+                  <span
+                    className="absolute inset-0 flex items-center justify-center text-[9px] font-mono font-semibold text-white select-none"
+                    style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }}
+                  >
                     {tor.progress.toFixed(1)}%
                   </span>
                 </div>
               </td>
             );
+          }
 
           case 'status':
             return (
@@ -225,9 +248,9 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                 <div className="flex items-center gap-1.5 text-[11px] min-w-0">
                   {tor.isMissing ? (
                     <>
-                      <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-rose-500 animate-pulse'}`} />
-                      <span className={`truncate ${isSelected ? 'text-white font-semibold' : 'text-rose-400 font-medium'}`} title="File or directory missing from disk">
-                        Missing File
+                      <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400 animate-pulse'}`} />
+                      <span className={`truncate font-semibold ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400'}`} title="File or directory missing from disk">
+                        Missing File.
                       </span>
                     </>
                   ) : tor.status === 'stealth_active' ? (
@@ -262,7 +285,7 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                   ) : (
                     <>
                       <Download className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                      <span className={`truncate ${isSelected ? 'text-white' : 'text-[var(--os-text)]'}`}>Downloading</span>
+                      <span className={`truncate ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[var(--os-text)]'}`}>Downloading</span>
                     </>
                   )}
                 </div>
@@ -310,7 +333,7 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
 
           case 'eta':
             return (
-              <td key={colId} className={`${cellPad} text-right font-mono text-[11px] truncate ${isSelected ? 'text-white' : 'text-[var(--os-text)]'}`}>
+              <td key={colId} className={`${cellPad} text-right font-mono text-[11px] truncate ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[var(--os-text)]'}`}>
                 {tor.eta}
               </td>
             );
@@ -1037,7 +1060,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
                       closeContextMenu();
                     }
               }
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <Square className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 group-hover:text-white fill-rose-500/20" />
               <span>{contextMenu.isMulti ? `Stop (${selectedIds.length})` : 'Stop'}</span>
@@ -1053,7 +1076,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
                       closeContextMenu();
                     }
               }
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <Play className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:text-white" />
               <span>{contextMenu.isMulti ? `Resume (${selectedIds.length})` : 'Resume'}</span>
@@ -1071,7 +1094,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
                     closeContextMenu();
                   }
             }
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <Pause className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Pause (${selectedIds.length})` : 'Pause'}</span>
@@ -1088,7 +1111,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
                     closeContextMenu();
                   }
             }
-            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <span className="flex items-center gap-2.5">
               <RefreshCw className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
@@ -1107,7 +1130,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
                 if (onOpenItem) onOpenItem(targetTorrent.id);
                 closeContextMenu();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <FileText className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400 group-hover:text-white" />
               <span>Open file</span>
@@ -1121,7 +1144,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               if (onOpenFolder) onOpenFolder(targetTorrent.id);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <FolderOpen className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 group-hover:text-white" />
             <span>Open destination folder</span>
@@ -1135,7 +1158,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               if (!contextMenu.isMulti && onRequestRename) onRequestRename(targetTorrent.id);
               closeContextMenu();
             }}
-            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit text-left transition-colors group"
+            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit text-left transition-colors group"
           >
             <span className="flex items-center gap-2.5">
               <Pencil className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
@@ -1154,7 +1177,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               if (onCopyName) onCopyName(idsToCopy);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <Copy className="w-3.5 h-3.5 text-[var(--os-text-muted)] group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Copy names (${selectedIds.length})` : 'Copy name'}</span>
@@ -1168,7 +1191,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               if (onCopyInfoHash) onCopyInfoHash(idsToCopy);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <Hash className="w-3.5 h-3.5 text-[var(--os-text-muted)] group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Copy info hashes (${selectedIds.length})` : 'Copy info hash'}</span>
@@ -1182,7 +1205,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               if (onCopyMagnet) onCopyMagnet(idsToCopy);
               closeContextMenu();
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <Link className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Copy magnet links (${selectedIds.length})` : 'Copy magnet link'}</span>
@@ -1202,7 +1225,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               className={`w-full flex items-center justify-between px-3 py-1.5 text-left transition-colors group ${
                 openSubmenu === 'priority'
                   ? 'bg-[var(--os-accent)] text-white'
-                  : 'hover:bg-[var(--os-accent)] hover:text-white'
+                  : 'hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)]'
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -1234,7 +1257,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
                           closeContextMenu();
                         }
                       }}
-                      className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+                      className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
                     >
                       <span>{p}</span>
                       {isCurrent && (
@@ -1254,7 +1277,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               if (onOpenDownloadInfo) onOpenDownloadInfo(targetTorrent.id);
               closeContextMenu();
             }}
-            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <span className="flex items-center gap-2.5">
               <Info className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
@@ -1292,7 +1315,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
         >
           <button
             onClick={handleResetColumns}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
             <span>Reset columns layout</span>

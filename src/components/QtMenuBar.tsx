@@ -192,21 +192,21 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
           <div className="absolute top-full left-0 mt-0.5 w-60 bg-[var(--os-bg-content)] border border-[var(--os-border)] rounded shadow-xl py-1 text-[11px] text-[var(--os-text)] z-50">
             <button
               onClick={() => handleAction(onOpenAddTorrent)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Add Torrent / Magnet Link...</span>
               <span className="text-[10px] text-[var(--os-text-muted)] font-mono">Ctrl+O</span>
             </button>
             <button
               onClick={() => handleAction(onOpenAddUrl)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Add HTTP / Direct Download (IDM)...</span>
             </button>
             <div className="my-1 border-t border-[var(--os-border-subtle)]" />
             <button
               onClick={() => handleAction(onOpenCreateTorrent)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Torrent Creator...</span>
             </button>
@@ -238,13 +238,13 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
           <div className="absolute top-full left-0 mt-0.5 w-52 bg-[var(--os-bg-content)] border border-[var(--os-border)] rounded shadow-xl py-1 text-[11px] text-[var(--os-text)] z-50">
             <button
               onClick={() => handleAction(onResumeAll)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Resume All Transfers</span>
             </button>
             <button
               onClick={() => handleAction(onPauseAll)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Pause All Transfers</span>
             </button>
@@ -254,14 +254,14 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
                 if (onOpenDownloadInfo) handleAction(onOpenDownloadInfo);
               }}
               disabled={!hasSelectedTorrent}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-inherit text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-inherit text-left transition-colors"
             >
               <span>Download Info (Properties)...</span>
             </button>
             <div className="my-1 border-t border-[var(--os-border-subtle)]" />
             <button
               onClick={() => handleAction(() => onSelectAll?.())}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Select All</span>
             </button>
@@ -286,7 +286,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
             </div>
             <button
               onClick={() => handleAction(onToggleTheme)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>{theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
             </button>
@@ -296,21 +296,21 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
             </div>
             <button
               onClick={() => handleAction(() => onToggleSidebar?.())}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Sidebar Categories</span>
               {showSidebar && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
             </button>
             <button
               onClick={() => handleAction(() => onToggleDetailTabs?.())}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Bottom Detail Tabs</span>
               {showDetailTabs && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
             </button>
             <button
               onClick={() => handleAction(() => onToggleStatusBar?.())}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Status Bar</span>
               {showStatusBar && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
@@ -340,7 +340,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
               <button
                 type="button"
                 onClick={() => setSubmenuOpen(submenuOpen === 'libqrbit' ? null : 'libqrbit')}
-                className={`w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors ${
+                className={`w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors ${
                   submenuOpen === 'libqrbit' ? 'bg-[var(--os-accent)] text-white' : ''
                 }`}
               >
@@ -354,14 +354,14 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
                   {/* Analyze Feature */}
                   <button
                     onClick={() => handleAction(() => onOpenAnalyzer('p2p'))}
-                    className="w-full flex items-center justify-between px-3 py-1.5 bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+                    className="w-full flex items-center justify-between px-3 py-1.5 bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)]             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
                   >
                     <span className="font-semibold">Analyze Best Evasion Settings...</span>
                   </button>
 
                   <button
                     onClick={() => handleAction(onToggleLibqrbit)}
-                    className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+                    className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
                   >
                     <span>Packet Morphing Shield</span>
                     {libqrbitActive && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
@@ -369,7 +369,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
 
                   <button
                     onClick={() => handleAction(onOpenDiagnostic)}
-                    className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+                    className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
                   >
                     <span>Run Throttling Diagnostic...</span>
                   </button>
@@ -381,14 +381,14 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
 
             <button
               onClick={() => handleAction(() => onOpenAnalyzer('http'))}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>HTTP Multi-Part Acceleration Analyzer...</span>
             </button>
 
             <button
               onClick={() => handleAction(onToggleTurtle)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors group"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Alternative Speed Limits (Turtle)</span>
               {turtleActive && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
@@ -396,7 +396,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
 
             <button
               onClick={() => handleAction(onOpenScheduler)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Bandwidth Scheduler Grid...</span>
             </button>
@@ -405,7 +405,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
 
             <button
               onClick={() => handleAction(onOpenLibqrbitSettings)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Preferences...</span>
             </button>
@@ -427,14 +427,14 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
           <div className="absolute top-full left-0 mt-0.5 w-52 bg-[var(--os-bg-content)] border border-[var(--os-border)] rounded shadow-xl py-1 text-[11px] text-[var(--os-text)] z-50">
             <button
               onClick={() => handleAction(onOpenAbout)}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>About FlowDown</span>
             </button>
             <div className="h-px bg-[var(--os-border-subtle)] my-1" />
             <button
               onClick={() => handleAction(() => onCheckUpdates ? onCheckUpdates() : onOpenLibqrbitSettings())}
-              className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-accent)] hover:text-white text-left transition-colors"
+              className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Check for Updates...</span>
             </button>

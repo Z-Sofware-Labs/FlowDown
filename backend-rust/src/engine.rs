@@ -133,7 +133,7 @@ impl DaemonEngine {
             session_downloaded: Arc::new(AtomicU64::new(0)),
             session_uploaded: Arc::new(AtomicU64::new(0)),
             libqrbit,
-            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.0 (RustCore)")),
+            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.1 (RustCore)")),
             http_controls: Arc::new(RwLock::new(HashMap::new())),
             swarm_controls: Arc::new(RwLock::new(HashMap::new())),
             rqbit_session: Arc::new(tokio::sync::RwLock::new(None)),
@@ -1604,17 +1604,18 @@ impl DaemonEngine {
                 if t.downloaded > 0 || t.progress > 0.0 || t.status == "completed" || t.status == "seeding" {
                     let missing = if t.files.len() > 1 {
                         !t.save_path.exists()
+                            || !t.files.iter().any(|f| t.save_path.join(&f.path).exists())
                     } else if let Some(first) = t.files.first() {
                         let f1 = t.save_path.join(&first.path);
                         let f2 = t.save_path.join(&t.name);
-                        !f1.exists() && !f2.exists() && !t.save_path.exists()
+                        !f1.exists() && !f2.exists() && !t.save_path.is_file()
                     } else {
                         let f = t.save_path.join(&t.name);
-                        !f.exists() && !t.save_path.exists()
+                        !f.exists() && !t.save_path.is_file()
                     };
                     t.is_missing = missing;
-                    if missing && (t.status == "seeding" || t.status == "downloading" || t.status == "stealth_active") {
-                        t.status_note = "File or folder missing from disk".to_string();
+                    if missing {
+                        t.status_note = "Missing File.".to_string();
                     }
                 } else {
                     t.is_missing = false;

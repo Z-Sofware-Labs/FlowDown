@@ -92,7 +92,7 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
               className={`w-full px-3 py-1 flex items-center justify-between text-left transition-colors ${
                 selectedStatus === 'all'
                   ? 'bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] border-l-2 border-[var(--os-accent)] font-semibold'
-                  : 'hover:bg-[var(--os-bg-hover)] text-[var(--os-text)]'
+                  : 'hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] text-[var(--os-text)]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -107,7 +107,7 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
               className={`w-full px-3 py-1 flex items-center justify-between text-left transition-colors ${
                 selectedStatus === 'downloading'
                   ? 'bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] border-l-2 border-[var(--os-accent)] font-semibold'
-                  : 'hover:bg-[var(--os-bg-hover)] text-[var(--os-text)]'
+                  : 'hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] text-[var(--os-text)]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -122,7 +122,7 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
               className={`w-full px-3 py-1 flex items-center justify-between text-left transition-colors ${
                 selectedStatus === 'seeding'
                   ? 'bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] border-l-2 border-[var(--os-accent)] font-semibold'
-                  : 'hover:bg-[var(--os-bg-hover)] text-[var(--os-text)]'
+                  : 'hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] text-[var(--os-text)]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -137,7 +137,7 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
               className={`w-full px-3 py-1 flex items-center justify-between text-left transition-colors ${
                 selectedStatus === 'completed'
                   ? 'bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] border-l-2 border-[var(--os-accent)] font-semibold'
-                  : 'hover:bg-[var(--os-bg-hover)] text-[var(--os-text)]'
+                  : 'hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] text-[var(--os-text)]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -152,7 +152,7 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
               className={`w-full px-3 py-1 flex items-center justify-between text-left transition-colors ${
                 selectedStatus === 'paused'
                   ? 'bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] border-l-2 border-[var(--os-accent)] font-semibold'
-                  : 'hover:bg-[var(--os-bg-hover)] text-[var(--os-text)]'
+                  : 'hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] text-[var(--os-text)]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -226,11 +226,11 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
                   className={`w-full px-3 py-1 flex items-center justify-between text-left transition-colors ${
                     selectedCategory === cat
                       ? 'bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] border-l-2 border-[var(--os-accent)] font-semibold'
-                      : 'hover:bg-[var(--os-bg-hover)] text-[var(--os-text)]'
+                      : 'hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] text-[var(--os-text)]'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Folder className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400/80" />
+                    <Folder className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400/80" />
                     <span>{cat}</span>
                   </div>
                   <span className="text-[10px] font-mono text-[var(--os-text-muted)]">{count}</span>
@@ -266,7 +266,7 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
                   className={`w-full px-3 py-1 flex items-center justify-between text-left transition-colors ${
                     selectedTag === tag
                       ? 'bg-[var(--os-bg-selected-soft)] text-[var(--os-text-selected-soft)] border-l-2 border-[var(--os-accent)] font-semibold'
-                      : 'hover:bg-[var(--os-bg-hover)] text-[var(--os-text)]'
+                      : 'hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] text-[var(--os-text)]'
                   }`}
                 >
                   <div className="flex items-center gap-2">

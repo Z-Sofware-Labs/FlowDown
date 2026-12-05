@@ -211,7 +211,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
           className={`px-3 py-1 rounded-t flex items-center gap-1.5 font-medium transition-colors ${
             activeTab === 'general'
               ? 'bg-[var(--os-bg-content)] text-[var(--os-accent)] border-t-2 border-[var(--os-accent)] font-semibold shadow-2xs'
-              : 'text-[var(--os-text-muted)] hover:text-[var(--os-text)]'
+              : 'text-[var(--os-text-muted)] hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] hover:text-[var(--os-text)]'
           }`}
         >
           <Info className="w-3.5 h-3.5" />
@@ -223,7 +223,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
           className={`px-3 py-1 rounded-t flex items-center gap-1.5 font-medium transition-colors ${
             activeTab === 'trackers'
               ? 'bg-[var(--os-bg-content)] text-[var(--os-accent)] border-t-2 border-[var(--os-accent)] font-semibold shadow-2xs'
-              : 'text-[var(--os-text-muted)] hover:text-[var(--os-text)]'
+              : 'text-[var(--os-text-muted)] hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] hover:text-[var(--os-text)]'
           }`}
         >
           <Radio className="w-3.5 h-3.5" />
@@ -235,7 +235,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
           className={`px-3 py-1 rounded-t flex items-center gap-1.5 font-medium transition-colors ${
             activeTab === 'peers'
               ? 'bg-[var(--os-bg-content)] text-[var(--os-accent)] border-t-2 border-[var(--os-accent)] font-semibold shadow-2xs'
-              : 'text-[var(--os-text-muted)] hover:text-[var(--os-text)]'
+              : 'text-[var(--os-text-muted)] hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] hover:text-[var(--os-text)]'
           }`}
         >
           <Users className="w-3.5 h-3.5" />
@@ -247,7 +247,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
           className={`px-3 py-1 rounded-t flex items-center gap-1.5 font-medium transition-colors ${
             activeTab === 'pieces'
               ? 'bg-[var(--os-bg-content)] text-[var(--os-accent)] border-t-2 border-[var(--os-accent)] font-semibold shadow-2xs'
-              : 'text-[var(--os-text-muted)] hover:text-[var(--os-text)]'
+              : 'text-[var(--os-text-muted)] hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] hover:text-[var(--os-text)]'
           }`}
         >
           <Grid className="w-3.5 h-3.5" />
@@ -259,7 +259,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
           className={`px-3 py-1 rounded-t flex items-center gap-1.5 font-medium transition-colors ${
             activeTab === 'speed'
               ? 'bg-[var(--os-bg-content)] text-[var(--os-accent)] border-t-2 border-[var(--os-accent)] font-semibold shadow-2xs'
-              : 'text-[var(--os-text-muted)] hover:text-[var(--os-text)]'
+              : 'text-[var(--os-text-muted)] hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] hover:text-[var(--os-text)]'
           }`}
         >
           <LineChart className="w-3.5 h-3.5" />
@@ -273,7 +273,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
             className={`px-3 py-1 rounded-t flex items-center gap-1.5 font-medium transition-colors ${
               activeTab === 'segments'
                 ? 'bg-[var(--os-bg-content)] text-emerald-700 dark:text-emerald-400 border-t-2 border-emerald-600 dark:border-emerald-400 font-bold shadow-2xs'
-                : 'text-[var(--os-text-muted)] hover:text-[var(--os-text)]'
+                : 'text-[var(--os-text-muted)] hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] hover:text-[var(--os-text)]'
             }`}
           >
             <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -286,7 +286,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
           className={`px-3 py-1 rounded-t flex items-center gap-1.5 font-medium transition-colors ${
             activeTab === 'logs'
               ? 'bg-[var(--os-bg-content)] text-[var(--os-accent)] border-t-2 border-[var(--os-accent)] font-semibold shadow-2xs'
-              : 'text-[var(--os-text-muted)] hover:text-[var(--os-text)]'
+              : 'text-[var(--os-text-muted)] hover:bg-[var(--os-bg-hover)] active:bg-[var(--os-bg-pressed)] hover:text-[var(--os-text)]'
           }`}
         >
           <Terminal className="w-3.5 h-3.5" />

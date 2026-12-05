@@ -131,7 +131,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.1.0".to_string()
+    "2.1.1".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -630,7 +630,7 @@ async fn download_and_launch_update(
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.1.0")
+        .user_agent("FlowDown-Updater/2.1.1")
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -791,46 +791,69 @@ fn get_window_state_path() -> PathBuf {
 
 fn restore_window_state(win: &tauri::WebviewWindow) {
     let path = get_window_state_path();
+    let mut restored = false;
+
     if let Ok(data) = std::fs::read_to_string(&path) {
         if let Ok(state) = serde_json::from_str::<WindowState>(&data) {
-            if let Ok(mut cached) = get_cached_window_state().lock() {
-                *cached = state.clone();
-            }
+            // Guard against corrupted Windows maximized geometry saved as non-maximized (-8, -8)
+            let is_corrupted_max = !state.maximized && state.x <= -7 && state.y <= -7;
+            if !is_corrupted_max {
+                if let Ok(mut cached) = get_cached_window_state().lock() {
+                    *cached = state.clone();
+                }
 
-            let width = state.width.max(800);
-            let height = state.height.max(500);
+                let width = state.width.max(800);
+                let height = state.height.max(500);
 
-            let _ = win.set_size(tauri::Size::Physical(tauri::PhysicalSize { width, height }));
+                let _ = win.set_fullscreen(false);
+                let _ = win.set_size(tauri::Size::Physical(tauri::PhysicalSize { width, height }));
 
-            let mut is_visible = false;
-            if let Ok(monitors) = win.available_monitors() {
-                for m in monitors {
-                    let pos = m.position();
-                    let size = m.size();
-                    let min_x = pos.x;
-                    let max_x = pos.x + size.width as i32;
-                    let min_y = pos.y;
-                    let max_y = pos.y + size.height as i32;
+                let mut is_visible = false;
+                if let Ok(monitors) = win.available_monitors() {
+                    for m in monitors {
+                        let pos = m.position();
+                        let size = m.size();
+                        let min_x = pos.x;
+                        let max_x = pos.x + size.width as i32;
+                        let min_y = pos.y;
+                        let max_y = pos.y + size.height as i32;
 
-                    if state.x + 100 >= min_x && state.x <= max_x && state.y + 50 >= min_y && state.y <= max_y {
-                        is_visible = true;
-                        break;
+                        if state.x + 100 >= min_x && state.x <= max_x && state.y + 50 >= min_y && state.y <= max_y {
+                            is_visible = true;
+                            break;
+                        }
                     }
                 }
-            }
 
-            if is_visible {
-                let _ = win.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
-                    x: state.x,
-                    y: state.y,
-                }));
-            }
+                if is_visible {
+                    let _ = win.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
+                        x: state.x,
+                        y: state.y,
+                    }));
+                } else {
+                    let _ = win.center();
+                }
 
-            if state.maximized {
-                let _ = win.maximize();
+                if state.maximized {
+                    let _ = win.maximize();
+                } else {
+                    let _ = win.unmaximize();
+                }
+                restored = true;
             }
         }
     }
+
+    if !restored {
+        let _ = win.set_fullscreen(false);
+        let _ = win.unmaximize();
+        let _ = win.set_size(tauri::Size::Logical(tauri::LogicalSize {
+            width: 1280.0,
+            height: 720.0,
+        }));
+        let _ = win.center();
+    }
+
     WINDOW_STATE_RESTORED.store(true, Ordering::SeqCst);
 }
 
@@ -851,13 +874,16 @@ fn save_window_state(win: &tauri::Window, force: bool) {
             state.maximized = is_max;
             if !is_max {
                 if let Ok(pos) = win.outer_position() {
-                    state.x = pos.x;
-                    state.y = pos.y;
-                }
-                if let Ok(size) = win.inner_size() {
-                    if size.width >= 600 && size.height >= 400 {
-                        state.width = size.width;
-                        state.height = size.height;
+                    // Ignore Windows maximized frame offset (-8, -8) during maximize/unmaximize transitions
+                    if !(pos.x <= -7 && pos.y <= -7) {
+                        state.x = pos.x;
+                        state.y = pos.y;
+                        if let Ok(size) = win.inner_size() {
+                            if size.width >= 600 && size.height >= 400 {
+                                state.width = size.width;
+                                state.height = size.height;
+                            }
+                        }
                     }
                 }
             }

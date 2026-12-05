@@ -32,8 +32,27 @@ import { openOsDestinationFolder } from './utils/osFilePicker';
 import { apiClient } from './services/apiClient';
 
 export default function App() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [viewModePreference, setViewModePreference] = useState<'dark' | 'light' | 'system'>('dark');
+  const [viewModePreference, setViewModePreference] = useState<'dark' | 'light' | 'system'>(() => {
+    try {
+      const saved = localStorage.getItem('flowdown_view_mode');
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'system';
+  });
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('flowdown_view_mode');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {
+      // ignore
+    }
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'dark';
+  });
   const osStyle: OsStyle = useMemo(() => detectHostOs(), []);
   const [isClosePromptOpen, setIsClosePromptOpen] = useState<boolean>(false);
   const [showSidebar, setShowSidebar] = useState<boolean>(true);
@@ -610,8 +629,13 @@ export default function App() {
     };
   }, []);
 
-  // Sync OS palette & Light/Dark theme with document root
+  // Sync OS palette, Light/Dark theme, and native Tauri window theme
   useEffect(() => {
+    try {
+      localStorage.setItem('flowdown_view_mode', viewModePreference);
+    } catch {
+      // ignore storage errors
+    }
     document.documentElement.setAttribute('data-os', osStyle);
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
@@ -620,7 +644,17 @@ export default function App() {
       document.documentElement.classList.remove('dark');
       document.documentElement.classList.add('light');
     }
-  }, [osStyle, theme]);
+
+    const winAny = typeof window !== 'undefined' ? (window as any) : null;
+    if (winAny && ('__TAURI_INTERNALS__' in winAny || '__TAURI__' in winAny)) {
+      import('@tauri-apps/api/window')
+        .then(({ getCurrentWindow }) => {
+          const targetTheme = viewModePreference === 'system' ? null : theme;
+          return getCurrentWindow().setTheme(targetTheme);
+        })
+        .catch(() => {});
+    }
+  }, [osStyle, theme, viewModePreference]);
 
   // Theme synchronization with HTML element
   const toggleTheme = () => {

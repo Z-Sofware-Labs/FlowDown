@@ -6,39 +6,56 @@
 /* STANDARD OPERATING SYSTEM PALETTES (Win32 / macOS Aqua / Linux KDE Breeze) */
 /* ========================================================================== */
 
-/* 1. Windows — Win32 System Palette (Light) */
+/* 1. Windows — Windows 11 / Fluent Design System Palette (Light) */
 :root,
 [data-os="windows"] {
-  --os-bg-window: #f0f0f0;
-  --os-bg-titlebar: #ffffff;
-  --os-bg-menubar: #f0f0f0;
-  --os-bg-toolbar: #f5f5f5;
-  --os-bg-sidebar: #f0f0f0;
+  color-scheme: light;
+  --os-bg-window: #f3f4f6;
+  --os-bg-titlebar: #f3f4f6;
+  --os-bg-menubar: #f3f4f6;
+  --os-bg-toolbar: #f8f9fa;
+  --os-bg-sidebar: #f3f4f6;
   --os-bg-content: #ffffff;
-  --os-bg-alt: #f7f7f7;
-  --os-bg-header: #f0f0f0;
-  --os-bg-statusbar: #f0f0f0;
+  --os-bg-alt: #f8f9fa;
+  --os-bg-header: #f1f3f5;
+  --os-bg-statusbar: #f3f4f6;
   --os-bg-control: #ffffff;
-  --os-bg-hover: #e5f1fb;
-  --os-bg-selected-soft: #cce8ff;
-  --os-text-selected-soft: #004578;
-  --os-border: #cccccc;
-  --os-border-subtle: #e5e5e5;
-  --os-text: #111111;
-  --os-text-muted: #595959;
-  --os-accent: #0078d7;
-  --os-accent-hover: #0067c0;
-  --os-selected-row-bg: #0078d7;
-  --os-marquee-bg: rgba(0, 120, 215, 0.16);
+  --os-bg-control-hover: #f3f4f6;
+  --os-bg-control-active: #e5e7eb;
+  --os-bg-hover: #eaecef;
+  --os-bg-pressed: #dfe3e8;
+  --os-bg-row-hover: #f6f8fa;
+  --os-bg-row-pressed: #edf2f7;
+  --os-bg-menu-hover: #ebf3fc;
+  --os-bg-menu-pressed: #dce6f2;
+  --os-bg-selected-soft: #ddf4ff;
+  --os-text-selected-soft: #0969da;
+  --os-selected-border: #80ccff;
+  --os-border: #e0e0e0;
+  --os-border-control: #d0d7de;
+  --os-border-control-hover: #bac1c8;
+  --os-border-control-active: #9ca3af;
+  --os-border-subtle: #e5e7eb;
+  --os-border-header: #dee2e6;
+  --os-text: #1f2328;
+  --os-text-muted: #57606a;
+  --os-text-disabled: #9ca3af;
+  --os-accent: #0969da;
+  --os-accent-hover: #0550ae;
+  --os-selected-row-bg: #ddf4ff;
+  --os-selected-row-text: #0550ae;
+  --os-progress-track: #e5e7eb;
+  --os-marquee-bg: rgba(9, 105, 218, 0.14);
   --os-wallpaper: linear-gradient(135deg, #e2eaf2 0%, #d4e0ec 100%);
-  --os-scrollbar-track: #f0f0f0;
-  --os-scrollbar-thumb: #c1c1c1;
-  --os-scrollbar-thumb-hover: #9e9e9e;
+  --os-scrollbar-track: #f3f4f6;
+  --os-scrollbar-thumb: #c1c7cd;
+  --os-scrollbar-thumb-hover: #9ca3af;
 }
 
 /* Windows — Win32 Dark Palette */
 .dark[data-os="windows"],
 [data-os="windows"] .dark {
+  color-scheme: dark;
   --os-bg-window: #202020;
   --os-bg-titlebar: #1f1f1f;
   --os-bg-menubar: #202020;
@@ -49,16 +66,31 @@
   --os-bg-header: #252525;
   --os-bg-statusbar: #1f1f1f;
   --os-bg-control: #2d2d2d;
+  --os-bg-control-hover: #363636;
+  --os-bg-control-active: #404040;
   --os-bg-hover: #2d3844;
+  --os-bg-pressed: #24303c;
+  --os-bg-row-hover: #262c34;
+  --os-bg-row-pressed: #2c3542;
+  --os-bg-menu-hover: #0078d4;
+  --os-bg-menu-pressed: #005a9e;
   --os-bg-selected-soft: #004578;
   --os-text-selected-soft: #ffffff;
+  --os-selected-border: #0078d4;
   --os-border: #3d3d3d;
+  --os-border-control: #4a4a4a;
+  --os-border-control-hover: #5c5c5c;
+  --os-border-control-active: #6e6e6e;
   --os-border-subtle: #2b2b2b;
+  --os-border-header: #3d3d3d;
   --os-text: #f3f3f3;
   --os-text-muted: #a6a6a6;
+  --os-text-disabled: #6e6e6e;
   --os-accent: #0078d4;
   --os-accent-hover: #1a86d9;
   --os-selected-row-bg: #005a9e;
+  --os-selected-row-text: #ffffff;
+  --os-progress-track: #2b2b2b;
   --os-marquee-bg: rgba(0, 120, 212, 0.22);
   --os-wallpaper: linear-gradient(135deg, #161616 0%, #0d0d0d 100%);
   --os-scrollbar-track: #1c1c1c;
@@ -98,6 +130,7 @@
 /* macOS — Apple Dark Aqua Palette */
 .dark[data-os="macos"],
 [data-os="macos"] .dark {
+  color-scheme: dark;
   --os-bg-window: #262628;
   --os-bg-titlebar: #2c2c2e;
   --os-bg-menubar: #262628;
@@ -157,6 +190,7 @@
 /* Linux — KDE Breeze Dark Palette */
 .dark[data-os="linux"],
 [data-os="linux"] .dark {
+  color-scheme: dark;
   --os-bg-window: #2a2e32;
   --os-bg-titlebar: #232629;
   --os-bg-menubar: #2a2e32;
@@ -220,15 +254,24 @@
 
 /* Classic Qt sunken & raised borders */
 .qt-bevel-in {
-  box-shadow: inset 1px 1px 0px rgba(0, 0, 0, 0.35), inset -1px -1px 0px rgba(255, 255, 255, 0.05);
+  box-shadow: inset 1px 1px 0px rgba(0, 0, 0, 0.14), inset -1px -1px 0px rgba(255, 255, 255, 0.75);
 }
 
 .qt-bevel-out {
+  box-shadow: inset 1px 1px 0px rgba(255, 255, 255, 0.8), inset -1px -1px 0px rgba(0, 0, 0, 0.16);
+}
+
+.dark .qt-bevel-in {
+  box-shadow: inset 1px 1px 0px rgba(0, 0, 0, 0.35), inset -1px -1px 0px rgba(255, 255, 255, 0.05);
+}
+
+.dark .qt-bevel-out {
   box-shadow: inset 1px 1px 0px rgba(255, 255, 255, 0.08), inset -1px -1px 0px rgba(0, 0, 0, 0.35);
 }
 
 /* Native OS Table Selection Highlight */
 .qt-selected-row {
   background: var(--os-selected-row-bg) !important;
-  color: #ffffff !important;
+  color: var(--os-selected-row-text, #ffffff) !important;
+  box-shadow: inset 2px 0 0 var(--os-accent), inset 0 1px 0 var(--os-selected-border, transparent), inset 0 -1px 0 var(--os-selected-border, transparent);
 }

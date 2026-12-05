@@ -40,7 +40,7 @@ const OptionTooltip: React.FC<{ text: string }> = ({ text }) => {
         e.stopPropagation();
       }}
     >
-      <HelpCircle className="w-3.5 h-3.5 text-neutral-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors cursor-help" />
+      <HelpCircle className="w-3.5 h-3.5 text-[var(--os-text-muted)] hover:text-sky-600 dark:hover:text-sky-400 transition-colors cursor-help" />
       {coords && (
         <div
           style={{
@@ -48,7 +48,7 @@ const OptionTooltip: React.FC<{ text: string }> = ({ text }) => {
             top: `${coords.y}px`,
             transform: coords.placeBelow ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
           }}
-          className="fixed z-[80] w-60 px-2.5 py-1.5 rounded-md bg-neutral-900 dark:bg-[#0d1420] text-neutral-100 border border-neutral-700 dark:border-sky-500/40 text-[10px] leading-snug font-normal shadow-xl pointer-events-none whitespace-normal text-left"
+          className="fixed z-[80] w-60 px-2.5 py-1.5 rounded-md bg-[var(--os-bg-content)] dark:bg-[#0d1420] text-[var(--os-text)] dark:text-neutral-100 border border-[var(--os-border)] dark:border-sky-500/40 text-[10px] leading-snug font-normal shadow-xl pointer-events-none whitespace-normal text-left"
         >
           {text}
         </div>
@@ -238,11 +238,11 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           setUpdateReleaseUrl(res.releaseUrl || 'https://github.com/Z-Sofware-Labs/FlowDown/releases');
         }
       } else {
-        setUpdateStatusText(`✓ Up to date (v${res?.currentVersion || '2.1.0'} Stable)`);
+        setUpdateStatusText(`✓ Up to date (v${res?.currentVersion || '2.1.1'} Stable)`);
       }
     } catch (err: any) {
       setUpdateStatusText(
-        err?.message ? `Update error: ${err.message}` : '✓ FlowDown is up to date (v2.1.0 Stable).'
+        err?.message ? `Update error: ${err.message}` : '✓ FlowDown is up to date (v2.1.1 Stable).'
       );
     } finally {
       setIsCheckingUpdate(false);
@@ -1454,7 +1454,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                           <span>Software Updates</span>
                         </div>
                         <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                          v2.1.0 Stable
+                          v2.1.1 Stable
                         </span>
                       </div>
 

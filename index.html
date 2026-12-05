@@ -1,31 +1,37 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FlowDown 2.1.0</title>
+    <title>FlowDown 2.1.1</title>
     <meta name="description" content="Qt-based classic download manager with advanced BitTorrent health prioritization, bandwidth scheduling, and libqrbit stealth multi-path obfuscation to bypass network throttling." />
-    <meta property="og:title" content="FlowDown 2.1.0" />
+    <meta property="og:title" content="FlowDown 2.1.1" />
     <meta property="og:description" content="Qt-based classic download manager with advanced BitTorrent health prioritization, bandwidth scheduling, and libqrbit stealth multi-path obfuscation to bypass network throttling." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="/icon.png" />
     <style>
       html, body, #root {
-        background-color: #202020;
-        color: #f3f3f3;
+        background-color: var(--os-bg-window, #f0f0f0);
+        color: var(--os-text, #111111);
         margin: 0;
         padding: 0;
         width: 100%;
         height: 100%;
         overflow: hidden;
       }
+      @media (prefers-color-scheme: dark) {
+        html:not(.light), html:not(.light) body, html:not(.light) #root {
+          background-color: var(--os-bg-window, #202020);
+          color: var(--os-text, #f3f3f3);
+        }
+      }
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-[#1e1e24] text-neutral-200 antialiased overflow-hidden select-none">
+  <body class="bg-[var(--os-bg-window)] text-[var(--os-text)] antialiased overflow-hidden select-none">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
