@@ -31,3 +31,4 @@ frontend-qt/.qmake.stash
 downloads/
 temp/
 data/transfers.json
+data/settings.json

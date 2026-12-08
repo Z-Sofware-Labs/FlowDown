@@ -32,13 +32,14 @@ export interface PeerInfo {
   uploadSpeed: number; // B/s
   progress: number; // 0-100
   isLibqrbitPeer: boolean;
-  encryption: 'Full RC4/TLS1.3' | 'Plaintext' | 'libqrbit MP-Morph';
+  encryption: string;
   relevance: string;
+  state?: string;
 }
 
 export interface TrackerInfo {
   url: string;
-  status: 'Working' | 'Updating' | 'Connection Error' | 'Not Contacted';
+  status: 'Working' | 'Updating' | 'Connection Error' | 'Not Contacted' | 'Unreachable' | 'Disabled' | 'Paused' | 'Error';
   seeders: number;
   leechers: number;
   downloaded: number;
@@ -122,6 +123,7 @@ export interface BandwidthLimits {
   encryptionRequirement?: 'require' | 'prefer' | 'allow';
   halfOpenConnections?: number;
   uploadSlotsPerTorrent?: number;
+  socks5Proxy?: string;
 }
 
 export interface LibqrbitConfig {

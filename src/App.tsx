@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { torrentEngine } from './services/torrentEngine';
 import { TorrentItem, BandwidthLimits, LibqrbitConfig, SpeedHistoryPoint, LogEntry, Priority, HealthPriorityMode, ObfuscationLevel, OsStyle, SystemSettings } from './types';
 import { QtMenuBar } from './components/QtMenuBar';
@@ -13,20 +13,48 @@ import { QtTransferTable } from './components/QtTransferTable';
 import { QtDetailTabs } from './components/QtDetailTabs';
 import { QtStatusBar } from './components/QtStatusBar';
 
-import { AddTorrentModal, StartupTorrentPayload } from './components/modals/AddTorrentModal';
-import { AddUrlModal } from './components/modals/AddUrlModal';
-import { OptionsModal } from './components/modals/OptionsModal';
-import { BandwidthSchedulerModal } from './components/modals/BandwidthSchedulerModal';
-import { DiagnosticModal } from './components/modals/DiagnosticModal';
-import { AnalyzerModal } from './components/modals/AnalyzerModal';
-import { TorrentCreatorModal } from './components/modals/TorrentCreatorModal';
-import { AboutModal } from './components/modals/AboutModal';
-import { UpdateModal } from './components/modals/UpdateModal';
-import { DuplicateTransferModal } from './components/modals/DuplicateTransferModal';
-import { DeleteConfirmModal } from './components/modals/DeleteConfirmModal';
-import { DownloadInfoModal } from './components/modals/DownloadInfoModal';
-import { RenameTransferModal } from './components/modals/RenameTransferModal';
+import type { StartupTorrentPayload } from './components/modals/AddTorrentModal';
 import { SubwindowHeader } from './components/modals/SubwindowHeader';
+
+const AddTorrentModal = lazy(() =>
+  import('./components/modals/AddTorrentModal').then((m) => ({ default: m.AddTorrentModal }))
+);
+const AddUrlModal = lazy(() =>
+  import('./components/modals/AddUrlModal').then((m) => ({ default: m.AddUrlModal }))
+);
+const OptionsModal = lazy(() =>
+  import('./components/modals/OptionsModal').then((m) => ({ default: m.OptionsModal }))
+);
+const BandwidthSchedulerModal = lazy(() =>
+  import('./components/modals/BandwidthSchedulerModal').then((m) => ({ default: m.BandwidthSchedulerModal }))
+);
+const DiagnosticModal = lazy(() =>
+  import('./components/modals/DiagnosticModal').then((m) => ({ default: m.DiagnosticModal }))
+);
+const AnalyzerModal = lazy(() =>
+  import('./components/modals/AnalyzerModal').then((m) => ({ default: m.AnalyzerModal }))
+);
+const TorrentCreatorModal = lazy(() =>
+  import('./components/modals/TorrentCreatorModal').then((m) => ({ default: m.TorrentCreatorModal }))
+);
+const AboutModal = lazy(() =>
+  import('./components/modals/AboutModal').then((m) => ({ default: m.AboutModal }))
+);
+const UpdateModal = lazy(() =>
+  import('./components/modals/UpdateModal').then((m) => ({ default: m.UpdateModal }))
+);
+const DuplicateTransferModal = lazy(() =>
+  import('./components/modals/DuplicateTransferModal').then((m) => ({ default: m.DuplicateTransferModal }))
+);
+const DeleteConfirmModal = lazy(() =>
+  import('./components/modals/DeleteConfirmModal').then((m) => ({ default: m.DeleteConfirmModal }))
+);
+const DownloadInfoModal = lazy(() =>
+  import('./components/modals/DownloadInfoModal').then((m) => ({ default: m.DownloadInfoModal }))
+);
+const RenameTransferModal = lazy(() =>
+  import('./components/modals/RenameTransferModal').then((m) => ({ default: m.RenameTransferModal }))
+);
 import { detectHostOs, resolveOsDownloadDirectory } from './utils/detectOs';
 import { openOsDestinationFolder } from './utils/osFilePicker';
 import { apiClient } from './services/apiClient';
@@ -1065,272 +1093,295 @@ export default function App() {
         />
       )}
 
-      {/* Modals & Dialogs */}
-      <AddTorrentModal
-        isOpen={isAddTorrentOpen}
-        onClose={() => {
-          setIsAddTorrentOpen(false);
-          setPendingStartupTorrent(null);
-        }}
-        defaultDownloadDirectory={defaultDownloadDir}
-        initialTorrent={pendingStartupTorrent}
-        onAdd={(data) => {
-          const dup = torrentEngine.findDuplicate({
-            hash: data.hash,
-            name: data.name,
-            savePath: data.savePath,
-            magnetUri: data.magnetUri,
-          });
-          if (dup) {
-            setIsAddTorrentOpen(false);
-            setPendingStartupTorrent(null);
-            setDuplicateConflict({
-              existingItem: dup,
-              newItemName: data.name,
-              type: 'torrent',
-              data,
-            });
-            return;
-          }
-          setIsAddTorrentOpen(false);
-          setPendingStartupTorrent(null);
-          torrentEngine.addTorrent(data);
-          showToast('Transfer Added', data.name);
-        }}
-      />
+      {/* Modals & Dialogs (Code-split & mounted on demand) */}
+      <Suspense fallback={null}>
+        {isAddTorrentOpen && (
+          <AddTorrentModal
+            isOpen={isAddTorrentOpen}
+            onClose={() => {
+              setIsAddTorrentOpen(false);
+              setPendingStartupTorrent(null);
+            }}
+            defaultDownloadDirectory={defaultDownloadDir}
+            initialTorrent={pendingStartupTorrent}
+            onAdd={(data) => {
+              const dup = torrentEngine.findDuplicate({
+                hash: data.hash,
+                name: data.name,
+                savePath: data.savePath,
+                magnetUri: data.magnetUri,
+              });
+              if (dup) {
+                setIsAddTorrentOpen(false);
+                setPendingStartupTorrent(null);
+                setDuplicateConflict({
+                  existingItem: dup,
+                  newItemName: data.name,
+                  type: 'torrent',
+                  data,
+                });
+                return;
+              }
+              setIsAddTorrentOpen(false);
+              setPendingStartupTorrent(null);
+              torrentEngine.addTorrent(data);
+              showToast('Transfer Added', data.name);
+            }}
+          />
+        )}
 
-      <AddUrlModal
-        isOpen={isAddUrlOpen}
-        onClose={() => setIsAddUrlOpen(false)}
-        defaultDownloadDirectory={defaultDownloadDir}
-        onAdd={(data) => {
-          const dup = torrentEngine.findDuplicate({
-            url: data.url,
-            name: data.name,
-            savePath: data.savePath,
-          });
-          if (dup) {
-            setIsAddUrlOpen(false);
-            setDuplicateConflict({
-              existingItem: dup,
-              newItemName: data.name,
-              type: 'http',
-              data,
-            });
-            return;
-          }
-          setIsAddUrlOpen(false);
-          torrentEngine.addHttpUrlDownload(data);
-          showToast('Download Started', data.name);
-        }}
-      />
+        {isAddUrlOpen && (
+          <AddUrlModal
+            isOpen={isAddUrlOpen}
+            onClose={() => setIsAddUrlOpen(false)}
+            defaultDownloadDirectory={defaultDownloadDir}
+            onAdd={(data) => {
+              const dup = torrentEngine.findDuplicate({
+                url: data.url,
+                name: data.name,
+                savePath: data.savePath,
+              });
+              if (dup) {
+                setIsAddUrlOpen(false);
+                setDuplicateConflict({
+                  existingItem: dup,
+                  newItemName: data.name,
+                  type: 'http',
+                  data,
+                });
+                return;
+              }
+              setIsAddUrlOpen(false);
+              torrentEngine.addHttpUrlDownload(data);
+              showToast('Download Started', data.name);
+            }}
+          />
+        )}
 
-      <OptionsModal
-        isOpen={isLibqrbitSettingsOpen}
-        onClose={() => setIsLibqrbitSettingsOpen(false)}
-        config={libqrbitConfig}
-        limits={bandwidthLimits}
-        httpSettings={torrentEngine.getHttpSettings()}
-        theme={theme}
-        viewModePreference={viewModePreference}
-        systemSettings={systemSettingsState}
-        defaultDownloadDirectory={defaultDownloadDir}
-        onSaveDownloadDirectory={(dir, applyAll) => torrentEngine.setDefaultDownloadDirectory(dir, applyAll ?? true)}
-        onSaveConfig={(cfg) => torrentEngine.updateLibqrbitConfig(cfg)}
-        onSaveLimits={(lms) => {
-          torrentEngine.setBandwidthLimits(lms);
-        }}
-        onSaveHttpSettings={(s) => {
-          torrentEngine.setHttpSettings(s);
-        }}
-        onSaveSystemSettings={(sys) => {
-          setSystemSettingsState((prev) => ({ ...prev, ...sys }));
-        }}
-        onSetViewMode={(mode) => setViewModePreference(mode)}
-        onSetTheme={(t) => {
-          setTheme(t);
-          if (t === 'dark') {
-            document.documentElement.classList.add('dark');
-            document.documentElement.classList.remove('light');
-          } else {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.classList.add('light');
-          }
-        }}
-        onOpenAnalyzer={() => {
-          setIsLibqrbitSettingsOpen(false);
-          handleOpenAnalyzer('p2p');
-        }}
-      />
+        {isLibqrbitSettingsOpen && (
+          <OptionsModal
+            isOpen={isLibqrbitSettingsOpen}
+            onClose={() => setIsLibqrbitSettingsOpen(false)}
+            config={libqrbitConfig}
+            limits={bandwidthLimits}
+            httpSettings={torrentEngine.getHttpSettings()}
+            theme={theme}
+            viewModePreference={viewModePreference}
+            systemSettings={systemSettingsState}
+            defaultDownloadDirectory={defaultDownloadDir}
+            onSaveDownloadDirectory={(dir, applyAll) => torrentEngine.setDefaultDownloadDirectory(dir, applyAll ?? true)}
+            onSaveConfig={(cfg) => torrentEngine.updateLibqrbitConfig(cfg)}
+            onSaveLimits={(lms) => {
+              torrentEngine.setBandwidthLimits(lms);
+            }}
+            onSaveHttpSettings={(s) => {
+              torrentEngine.setHttpSettings(s);
+            }}
+            onSaveSystemSettings={(sys) => {
+              setSystemSettingsState((prev) => ({ ...prev, ...sys }));
+            }}
+            onSetViewMode={(mode) => setViewModePreference(mode)}
+            onSetTheme={(t) => {
+              setTheme(t);
+              if (t === 'dark') {
+                document.documentElement.classList.add('dark');
+                document.documentElement.classList.remove('light');
+              } else {
+                document.documentElement.classList.remove('dark');
+                document.documentElement.classList.add('light');
+              }
+            }}
+            onOpenAnalyzer={() => {
+              setIsLibqrbitSettingsOpen(false);
+              handleOpenAnalyzer('p2p');
+            }}
+          />
+        )}
 
-      <BandwidthSchedulerModal
-        isOpen={isSchedulerOpen}
-        onClose={() => setIsSchedulerOpen(false)}
-        limits={bandwidthLimits}
-        onSave={(lms) => {
-          torrentEngine.setBandwidthLimits(lms);
-        }}
-      />
+        {isSchedulerOpen && (
+          <BandwidthSchedulerModal
+            isOpen={isSchedulerOpen}
+            onClose={() => setIsSchedulerOpen(false)}
+            limits={bandwidthLimits}
+            onSave={(lms) => {
+              torrentEngine.setBandwidthLimits(lms);
+            }}
+          />
+        )}
 
-      {/* Network Throttling & HTTP Multi-Part Analyzer Modal */}
-      <AnalyzerModal
-        isOpen={isAnalyzerOpen}
-        onClose={() => setIsAnalyzerOpen(false)}
-        currentConfig={libqrbitConfig}
-        onApplyOptimal={handleApplyOptimalEvasion}
-        onApplyHttpOptimal={(segments, multiPath) => {
-          torrentEngine.applyHttpOptimalSettings(segments, multiPath);
-        }}
-        initialTab={analyzerInitialTab}
-      />
+        {isAnalyzerOpen && (
+          <AnalyzerModal
+            isOpen={isAnalyzerOpen}
+            onClose={() => setIsAnalyzerOpen(false)}
+            currentConfig={libqrbitConfig}
+            onApplyOptimal={handleApplyOptimalEvasion}
+            onApplyHttpOptimal={(segments, multiPath) => {
+              torrentEngine.applyHttpOptimalSettings(segments, multiPath);
+            }}
+            initialTab={analyzerInitialTab}
+          />
+        )}
 
-      <DiagnosticModal
-        isOpen={isDiagnosticOpen}
-        onClose={() => setIsDiagnosticOpen(false)}
-        onApplyEvasion={(measured) => {
-          const validProfile = (
-            measured?.profileName === 'Government Firewall' ||
-            measured?.profileName === 'Strict Campus/Dorm' ||
-            measured?.profileName === 'ISP Deep Inspection'
-              ? measured.profileName
-              : 'ISP Deep Inspection'
-          ) as LibqrbitConfig['dpiEvasionProfile'];
-          const nextPort = measured?.port || libqrbitConfig.currentStealthPort || 52841;
-          torrentEngine.updateLibqrbitConfig({
-            enabled: true,
-            aggressivePacketMorph: true,
-            multiPathFragmentation: true,
-            decoyEchoTunnel: true,
-            dpiEvasionProfile: validProfile,
-            currentStealthPort: nextPort,
-            dohResolver: 'cloudflare',
-          });
-          torrentEngine.setHttpSettings({ dohResolver: 'cloudflare' });
-          void apiClient.setStealthRpc(true);
-          if (measured?.recommendedSegments) {
-            torrentEngine.applyHttpOptimalSettings(measured.recommendedSegments, true);
-          }
-          const allTorrents = torrentEngine.getTorrents();
-          allTorrents.forEach((t) => {
-            torrentEngine.setTorrentObfuscationLevel(t.id, 3);
-          });
-          torrentEngine.addLog(
-            'LIBQRBIT',
-            `Enforced MSE/PE 768-bit DH + RC4 shield (${(measured?.mseEntropyBits ?? 7.42).toFixed(2)} bits/B), Cloudflare DoH, Port ${nextPort}, and ${measured?.recommendedSegments ?? 8}x HTTP segments.`
-          );
-          showToast(
-            'libqrbit Automated Bypass Active',
-            `Port ${nextPort} • MSE/PE RC4 • Cloudflare DoH • ${measured?.recommendedSegments ?? 8}x Segments`
-          );
-        }}
-      />
+        {isDiagnosticOpen && (
+          <DiagnosticModal
+            isOpen={isDiagnosticOpen}
+            onClose={() => setIsDiagnosticOpen(false)}
+            onApplyEvasion={(measured) => {
+              const validProfile = (
+                measured?.profileName === 'Government Firewall' ||
+                measured?.profileName === 'Strict Campus/Dorm' ||
+                measured?.profileName === 'ISP Deep Inspection'
+                  ? measured.profileName
+                  : 'ISP Deep Inspection'
+              ) as LibqrbitConfig['dpiEvasionProfile'];
+              const nextPort = measured?.port || libqrbitConfig.currentStealthPort || 52841;
+              torrentEngine.updateLibqrbitConfig({
+                enabled: true,
+                aggressivePacketMorph: true,
+                multiPathFragmentation: true,
+                decoyEchoTunnel: true,
+                dpiEvasionProfile: validProfile,
+                currentStealthPort: nextPort,
+                dohResolver: 'cloudflare',
+              });
+              torrentEngine.setHttpSettings({ dohResolver: 'cloudflare' });
+              void apiClient.setStealthRpc(true);
+              if (measured?.recommendedSegments) {
+                torrentEngine.applyHttpOptimalSettings(measured.recommendedSegments, true);
+              }
+              const allTorrents = torrentEngine.getTorrents();
+              allTorrents.forEach((t) => {
+                torrentEngine.setTorrentObfuscationLevel(t.id, 3);
+              });
+              torrentEngine.addLog(
+                'LIBQRBIT',
+                `Enforced MSE/PE 768-bit DH + RC4 shield (${(measured?.mseEntropyBits ?? 7.42).toFixed(2)} bits/B), Cloudflare DoH, Port ${nextPort}, and ${measured?.recommendedSegments ?? 8}x HTTP segments.`
+              );
+              showToast(
+                'libqrbit Automated Bypass Active',
+                `Port ${nextPort} • MSE/PE RC4 • Cloudflare DoH • ${measured?.recommendedSegments ?? 8}x Segments`
+              );
+            }}
+          />
+        )}
 
-      <TorrentCreatorModal
-        isOpen={isTorrentCreatorOpen}
-        onClose={() => setIsTorrentCreatorOpen(false)}
-        onCreated={(name, size) => {
-          const fullName = `${name}.mkv`;
-          const dup = torrentEngine.findDuplicate({
-            name: fullName,
-            savePath: defaultDownloadDir,
-          });
-          const data = {
-            name: fullName,
-            size,
-            category: 'Media',
-            priority: 'Normal' as Priority,
-            libqrbitEnabled: true,
-            obfuscationLevel: 3 as ObfuscationLevel,
-            savePath: defaultDownloadDir,
-          };
-          if (dup) {
-            setDuplicateConflict({
-              existingItem: dup,
-              newItemName: fullName,
-              type: 'torrent',
-              data,
-            });
-            return;
-          }
-          torrentEngine.addTorrent(data);
-          showToast('Torrent Created & Added', fullName);
-        }}
-      />
+        {isTorrentCreatorOpen && (
+          <TorrentCreatorModal
+            isOpen={isTorrentCreatorOpen}
+            onClose={() => setIsTorrentCreatorOpen(false)}
+            onCreated={(name, size) => {
+              const fullName = `${name}.mkv`;
+              const dup = torrentEngine.findDuplicate({
+                name: fullName,
+                savePath: defaultDownloadDir,
+              });
+              const data = {
+                name: fullName,
+                size,
+                category: 'Media',
+                priority: 'Normal' as Priority,
+                libqrbitEnabled: true,
+                obfuscationLevel: 3 as ObfuscationLevel,
+                savePath: defaultDownloadDir,
+              };
+              if (dup) {
+                setDuplicateConflict({
+                  existingItem: dup,
+                  newItemName: fullName,
+                  type: 'torrent',
+                  data,
+                });
+                return;
+              }
+              torrentEngine.addTorrent(data);
+              showToast('Torrent Created & Added', fullName);
+            }}
+          />
+        )}
 
-      <AboutModal
-        isOpen={isAboutOpen}
-        onClose={() => setIsAboutOpen(false)}
-      />
+        {isAboutOpen && (
+          <AboutModal
+            isOpen={isAboutOpen}
+            onClose={() => setIsAboutOpen(false)}
+          />
+        )}
 
-      <UpdateModal
-        isOpen={isUpdateModalOpen}
-        onClose={() => setIsUpdateModalOpen(false)}
-        osStyle={osStyle}
-      />
+        {isUpdateModalOpen && (
+          <UpdateModal
+            isOpen={isUpdateModalOpen}
+            onClose={() => setIsUpdateModalOpen(false)}
+            osStyle={osStyle}
+          />
+        )}
 
-      <DownloadInfoModal
-        isOpen={!!downloadInfoTorrentId}
-        torrent={downloadInfoTorrent}
-        onClose={() => setDownloadInfoTorrentId(null)}
-        onResume={(id) => torrentEngine.resumeTorrent(id)}
-        onPause={(id) => torrentEngine.pauseTorrent(id)}
-        onMinimize={() => setDownloadInfoTorrentId(null)}
-        onCancel={(id) => {
-          handleRequestDelete([id]);
-          setDownloadInfoTorrentId(null);
-        }}
-        onSetSpeedLimit={(id, limitKb) => {
-          torrentEngine.setTransferSpeedLimit(id, limitKb);
-        }}
-        onSaveCompletionOptions={(id, opts) => {
-          torrentEngine.setCompletionOptions(id, opts);
-        }}
-      />
+        {downloadInfoTorrentId && (
+          <DownloadInfoModal
+            isOpen={!!downloadInfoTorrentId}
+            torrent={downloadInfoTorrent}
+            onClose={() => setDownloadInfoTorrentId(null)}
+            onResume={(id) => torrentEngine.resumeTorrent(id)}
+            onPause={(id) => torrentEngine.pauseTorrent(id)}
+            onMinimize={() => setDownloadInfoTorrentId(null)}
+            onCancel={(id) => {
+              handleRequestDelete([id]);
+              setDownloadInfoTorrentId(null);
+            }}
+            onSetSpeedLimit={(id, limitKb) => {
+              torrentEngine.setTransferSpeedLimit(id, limitKb);
+            }}
+            onSaveCompletionOptions={(id, opts) => {
+              torrentEngine.setCompletionOptions(id, opts);
+            }}
+          />
+        )}
 
-      <RenameTransferModal
-        isOpen={!!renameTorrentId}
-        torrent={renameTorrentTarget}
-        onClose={() => setRenameTorrentId(null)}
-        onRename={(id, newName) => {
-          torrentEngine.renameTorrent(id, newName);
-          showToast('Transfer Renamed', newName);
-        }}
-      />
+        {renameTorrentId && (
+          <RenameTransferModal
+            isOpen={!!renameTorrentId}
+            torrent={renameTorrentTarget}
+            onClose={() => setRenameTorrentId(null)}
+            onRename={(id, newName) => {
+              torrentEngine.renameTorrent(id, newName);
+              showToast('Transfer Renamed', newName);
+            }}
+          />
+        )}
 
-      {duplicateConflict && (
-        <DuplicateTransferModal
-          isOpen={!!duplicateConflict}
-          onClose={() => setDuplicateConflict(null)}
-          existingItem={duplicateConflict.existingItem}
-          newItemName={duplicateConflict.newItemName}
-          onOverwrite={() => {
-            torrentEngine.deleteTorrent(duplicateConflict.existingItem.id, true);
-            if (duplicateConflict.type === 'torrent') {
-              torrentEngine.addTorrent(duplicateConflict.data);
-            } else {
-              torrentEngine.addHttpUrlDownload(duplicateConflict.data);
-            }
-            showToast('Transfer Overwritten', duplicateConflict.newItemName);
-            setDuplicateConflict(null);
-          }}
-          onDoNotAdd={() => {
-            showToast('Duplicate Ignored', `Kept existing "${duplicateConflict.existingItem.name}".`);
-            setDuplicateConflict(null);
-          }}
-          onCancel={() => setDuplicateConflict(null)}
-          osStyle={osStyle}
-        />
-      )}
+        {duplicateConflict && (
+          <DuplicateTransferModal
+            isOpen={!!duplicateConflict}
+            onClose={() => setDuplicateConflict(null)}
+            existingItem={duplicateConflict.existingItem}
+            newItemName={duplicateConflict.newItemName}
+            onOverwrite={() => {
+              torrentEngine.deleteTorrent(duplicateConflict.existingItem.id, true);
+              if (duplicateConflict.type === 'torrent') {
+                torrentEngine.addTorrent(duplicateConflict.data);
+              } else {
+                torrentEngine.addHttpUrlDownload(duplicateConflict.data);
+              }
+              showToast('Transfer Overwritten', duplicateConflict.newItemName);
+              setDuplicateConflict(null);
+            }}
+            onDoNotAdd={() => {
+              showToast('Duplicate Ignored', `Kept existing "${duplicateConflict.existingItem.name}".`);
+              setDuplicateConflict(null);
+            }}
+            onCancel={() => setDuplicateConflict(null)}
+            osStyle={osStyle}
+          />
+        )}
 
-      {deleteConfirmation && (
-        <DeleteConfirmModal
-          isOpen={!!deleteConfirmation}
-          onClose={() => setDeleteConfirmation(null)}
-          items={deleteConfirmation.items}
-          onConfirmDelete={handleConfirmDelete}
-          osStyle={osStyle}
-        />
-      )}
+        {deleteConfirmation && (
+          <DeleteConfirmModal
+            isOpen={!!deleteConfirmation}
+            onClose={() => setDeleteConfirmation(null)}
+            items={deleteConfirmation.items}
+            onConfirmDelete={handleConfirmDelete}
+            osStyle={osStyle}
+          />
+        )}
+      </Suspense>
 
       {toast && (
         <div className="fixed bottom-8 right-4 z-50 max-w-sm bg-[var(--os-bg-content)] border border-[var(--os-accent)] rounded shadow-2xl px-3 py-2 text-xs text-[var(--os-text)] animate-in fade-in slide-in-from-bottom-2 duration-150 pointer-events-auto">

@@ -7,6 +7,7 @@ import { TorrentItem, SpeedHistoryPoint, LogEntry, PeerInfo, TrackerInfo } from 
 import { formatBytes, formatSpeed } from '../utils/formatters';
 import { MOCK_PEERS, MOCK_TRACKERS } from '../services/mockData';
 import { torrentEngine } from '../services/torrentEngine';
+import { apiClient } from '../services/apiClient';
 
 interface QtDetailTabsProps {
   torrent: TorrentItem | null;
@@ -36,6 +37,45 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
   const [activeTab, setActiveTab] = useState<
     'general' | 'trackers' | 'peers' | 'pieces' | 'speed' | 'segments' | 'logs'
   >('general');
+  const [liveTelemetry, setLiveTelemetry] = useState<{
+    id: string;
+    peers: PeerInfo[];
+    trackers: TrackerInfo[];
+  } | null>(null);
+
+  // Poll live per-peer & tracker telemetry from Rust daemon when inspecting a BitTorrent transfer
+  useEffect(() => {
+    if (!torrent || torrent.isHttpSegmented || !torrentEngine.isRustDaemonConnected()) {
+      setLiveTelemetry(null);
+      return;
+    }
+
+    let cancelled = false;
+    const targetId = torrent.id;
+
+    const fetchTelemetry = async () => {
+      const res = await apiClient.getTransferTelemetryRpc(targetId);
+      if (!cancelled && res) {
+        setLiveTelemetry({
+          id: targetId,
+          peers: Array.isArray(res.peers) ? res.peers : [],
+          trackers: Array.isArray(res.trackers) ? res.trackers : [],
+        });
+      }
+    };
+
+    void fetchTelemetry();
+    const timer = window.setInterval(() => {
+      if (activeTab === 'peers' || activeTab === 'trackers') {
+        void fetchTelemetry();
+      }
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [torrent?.id, torrent?.isHttpSegmented, torrent?.status, activeTab]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -149,6 +189,12 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
         },
       ];
     }
+    if (torrentEngine.isRustDaemonConnected()) {
+      if (liveTelemetry && liveTelemetry.id === torrent.id && liveTelemetry.trackers.length > 0) {
+        return liveTelemetry.trackers;
+      }
+      return [];
+    }
     const seedFactor = Math.max(0.2, torrent.seedsTotal / 120);
     const peerFactor = Math.max(0.2, torrent.peersTotal / 60);
     return MOCK_TRACKERS.map((trk, idx) => ({
@@ -163,7 +209,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
           ? `${trk.message} (via ${torrent.decoyProtocol} stealth)`
           : trk.message,
     }));
-  }, [torrent]);
+  }, [torrent, liveTelemetry]);
 
   const activePeers: PeerInfo[] = React.useMemo(() => {
     if (!torrent || torrent.status === 'paused') return [];
@@ -185,6 +231,12 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
         };
       });
     }
+    if (torrentEngine.isRustDaemonConnected()) {
+      if (liveTelemetry && liveTelemetry.id === torrent.id) {
+        return liveTelemetry.peers;
+      }
+      return [];
+    }
     const totalRate = torrent.downloadSpeed || 0;
     const peerSlices = Math.min(MOCK_PEERS.length, Math.max(1, torrent.peersConnected || 3));
     return MOCK_PEERS.slice(0, peerSlices).map((p, idx) => ({
@@ -197,7 +249,7 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
       downloadSpeed: Math.max(0, Math.round((totalRate / peerSlices) * (idx === 0 ? 1.4 : 0.85))),
       uploadSpeed: Math.max(0, Math.round((torrent.uploadSpeed || 0) / peerSlices)),
     }));
-  }, [torrent]);
+  }, [torrent, liveTelemetry]);
 
   return (
     <div
@@ -404,7 +456,15 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
                       <tr key={i} className="hover:bg-[var(--os-bg-hover)]">
                         <td className="py-1 px-2 text-[var(--os-accent)] truncate max-w-xs">{trk.url}</td>
                         <td className="py-1 px-2">
-                          <span className="px-1.5 py-0.2 rounded text-[10px] bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/50">
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[10px] border ${
+                              trk.status === 'Working'
+                                ? 'bg-[#DAFBE1] dark:bg-emerald-950/60 text-[#1A7F37] dark:text-emerald-400 border-[#1A7F37]/30 dark:border-emerald-800/50'
+                                : trk.status === 'Unreachable' || trk.status === 'Error' || trk.status === 'Connection Error'
+                                ? 'bg-[#FFEBE9] dark:bg-rose-950/60 text-[#CF222E] dark:text-rose-400 border-[#CF222E]/30 dark:border-rose-800/50'
+                                : 'bg-[var(--os-bg-alt)] text-[var(--os-text-muted)] border-[var(--os-border)]'
+                            }`}
+                          >
                             {trk.status}
                           </span>
                         </td>
@@ -471,8 +531,8 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
                           <td className="py-1 px-2 text-right text-[var(--os-text)]">{peer.progress}%</td>
                           <td className="py-1 px-2">
                             <span className={`px-1.5 py-0.2 rounded text-[10px] ${
-                              peer.encryption === 'libqrbit MP-Morph'
-                                ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 font-semibold'
+                              peer.encryption.includes('MSE/PE') || peer.encryption === 'libqrbit MP-Morph' || peer.encryption.includes('SOCKS5')
+                                ? 'bg-[#DAFBE1] dark:bg-emerald-900/60 text-[#1A7F37] dark:text-emerald-300 border border-[#1A7F37]/30 dark:border-emerald-700/60 font-semibold'
                                 : 'bg-[var(--os-bg-alt)] text-[var(--os-text-muted)]'
                             }`}>
                               {peer.encryption}

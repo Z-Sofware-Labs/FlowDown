@@ -20,6 +20,7 @@ pub struct BandwidthLimits {
     pub max_connections_per_torrent: u32,
     pub half_open_connections: u32,
     pub upload_slots_per_torrent: u32,
+    pub socks5_proxy: String,            // Optional: socks5://[user:pass@]host:port
 }
 
 impl Default for BandwidthLimits {
@@ -39,6 +40,7 @@ impl Default for BandwidthLimits {
             max_connections_per_torrent: 100,
             half_open_connections: 50,
             upload_slots_per_torrent: 8,
+            socks5_proxy: String::new(),
         }
     }
 }
@@ -131,7 +133,7 @@ impl HttpSettings {
             "Edge" => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0".to_string(),
             "curl" | "cURL" => "curl/8.10.1".to_string(),
             "Custom" if !self.custom_user_agent.trim().is_empty() => self.custom_user_agent.clone(),
-            _ => "FlowDown/2.1.1 (RustCore)".to_string(),
+            _ => "FlowDown/2.1.2 (RustCore)".to_string(),
         }
     }
 

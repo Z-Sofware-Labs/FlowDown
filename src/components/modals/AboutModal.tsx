@@ -93,7 +93,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
             <button
               type="button"
               onClick={onClose}
-              className="min-w-[66px] px-5 py-1.5 rounded-[6px] bg-[var(--os-bg-control)] hover:bg-[var(--os-bg-hover)] border border-[var(--os-border)] text-[var(--os-text)] text-[12px] font-semibold transition-colors shadow-2xs"
+              className="min-w-[66px] px-5 py-1.5 rounded-[6px] bg-[var(--os-accent)] hover:bg-[var(--os-accent-hover)] border border-[var(--os-accent)] text-white dark:bg-[var(--os-bg-control)] dark:hover:bg-[var(--os-bg-hover)] dark:border-[var(--os-border)] dark:text-[var(--os-text)] text-[12px] font-semibold transition-colors shadow-2xs"
             >
               OK
             </button>

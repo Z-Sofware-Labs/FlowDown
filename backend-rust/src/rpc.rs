@@ -96,7 +96,7 @@ impl RpcDispatcher {
             "core.getVersion" => Ok(json!({
                 "daemon": "flowdownd",
                 "app": "FlowDown",
-                "version": "2.1.1",
+                "version": "2.1.2",
                 "protocol": "jsonrpc-2.0",
                 "os": std::env::consts::OS,
                 "arch": std::env::consts::ARCH
@@ -902,6 +902,7 @@ impl RpcDispatcher {
                     cfg.libqrbit.enabled = active;
                     let _ = cfg.save_to_file(&self.config_path).await;
                 }
+                self.engine.reload_rqbit_session().await;
                 Ok(json!({ "active": active, "stealth_port": port }))
             }
             "stealth.set" => {
@@ -911,12 +912,19 @@ impl RpcDispatcher {
                     .and_then(|p| p.get("active"))
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
+                let changed = {
+                    let cfg = self.config.read().await;
+                    cfg.libqrbit.enabled != active
+                };
                 self.libqrbit.set_enabled(active).await;
                 let port = self.libqrbit.get_port().await;
                 {
                     let mut cfg = self.config.write().await;
                     cfg.libqrbit.enabled = active;
                     let _ = cfg.save_to_file(&self.config_path).await;
+                }
+                if changed {
+                    self.engine.reload_rqbit_session().await;
                 }
                 Ok(json!({ "active": active, "stealth_port": port }))
             }
@@ -927,9 +935,12 @@ impl RpcDispatcher {
                 };
                 match self.libqrbit.bind_ephemeral_port(min_p, max_p).await {
                     Ok(port) => {
-                        let mut cfg = self.config.write().await;
-                        cfg.libqrbit.current_stealth_port = port;
-                        let _ = cfg.save_to_file(&self.config_path).await;
+                        {
+                            let mut cfg = self.config.write().await;
+                            cfg.libqrbit.current_stealth_port = port;
+                            let _ = cfg.save_to_file(&self.config_path).await;
+                        }
+                        self.engine.reload_rqbit_session().await;
                         Ok(json!({ "success": true, "port": port }))
                     }
                     Err(e) => Err(format!("Failed to bind ephemeral port: {}", e)),
@@ -1075,13 +1086,23 @@ impl RpcDispatcher {
             "system.updates.check" => Ok(json!({
                 "success": true,
                 "app": "FlowDown",
-                "currentVersion": "2.1.1",
-                "latestVersion": "2.1.1",
+                "currentVersion": "2.1.2",
+                "latestVersion": "2.1.2",
                 "channel": "stable",
                 "isUpToDate": true,
                 "releaseDate": "2026-11-19",
                 "publisher": "Z Software Labs"
             })),
+
+            "torrents.telemetry" => {
+                let id = request
+                    .params
+                    .as_ref()
+                    .and_then(|p| p.get("id"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default();
+                Ok(self.engine.get_transfer_telemetry(id).await)
+            }
 
             "settings.get" => {
                 let cfg = self.config.read().await;
@@ -1089,35 +1110,70 @@ impl RpcDispatcher {
             }
             "settings.update" => {
                 if let Some(params) = request.params.as_ref() {
-                    let mut cfg = self.config.write().await;
-                    if let Some(down_dir) = params.get("download_directory").and_then(|v| v.as_str()) {
-                        let new_path = PathBuf::from(down_dir);
-                        cfg.download_directory = new_path.clone();
-                        self.engine.update_all_save_paths(new_path).await;
-                    }
-                    if let Some(bw) = params.get("bandwidth") {
-                        if let Ok(parsed) = serde_json::from_value(bw.clone()) {
-                            cfg.bandwidth = parsed;
+                    let mut needs_session_reload = false;
+                    let mut needs_rate_limit_update = false;
+                    let resp_cfg = {
+                        let mut cfg = self.config.write().await;
+                        if let Some(down_dir) = params.get("download_directory").and_then(|v| v.as_str()) {
+                            let new_path = PathBuf::from(down_dir);
+                            if cfg.download_directory != new_path {
+                                cfg.download_directory = new_path.clone();
+                                needs_session_reload = true;
+                            }
+                            self.engine.update_all_save_paths(new_path).await;
                         }
-                    }
-                    if let Some(lq) = params.get("libqrbit") {
-                        if let Ok(parsed) = serde_json::from_value(lq.clone()) {
-                            cfg.libqrbit = parsed;
-                            self.libqrbit.set_enabled(cfg.libqrbit.enabled).await;
+                        if let Some(bw) = params.get("bandwidth") {
+                            if let Ok(parsed) = serde_json::from_value::<crate::config::BandwidthLimits>(bw.clone()) {
+                                if cfg.bandwidth.dht_enabled != parsed.dht_enabled
+                                    || cfg.bandwidth.lsd_enabled != parsed.lsd_enabled
+                                    || cfg.bandwidth.utp_enabled != parsed.utp_enabled
+                                    || cfg.bandwidth.encryption_requirement != parsed.encryption_requirement
+                                    || cfg.bandwidth.socks5_proxy.trim() != parsed.socks5_proxy.trim()
+                                    || cfg.bandwidth.max_total_connections != parsed.max_total_connections
+                                {
+                                    needs_session_reload = true;
+                                } else if cfg.bandwidth.global_download_limit_kbps != parsed.global_download_limit_kbps
+                                    || cfg.bandwidth.global_upload_limit_kbps != parsed.global_upload_limit_kbps
+                                    || cfg.bandwidth.alt_speed_active != parsed.alt_speed_active
+                                    || cfg.bandwidth.alt_download_limit_kbps != parsed.alt_download_limit_kbps
+                                    || cfg.bandwidth.alt_upload_limit_kbps != parsed.alt_upload_limit_kbps
+                                {
+                                    needs_rate_limit_update = true;
+                                }
+                                cfg.bandwidth = parsed;
+                            }
                         }
-                    }
-                    if let Some(http) = params.get("http") {
-                        if let Ok(parsed) = serde_json::from_value(http.clone()) {
-                            cfg.http = parsed;
+                        if let Some(lq) = params.get("libqrbit") {
+                            if let Ok(parsed) = serde_json::from_value::<crate::config::LibqrbitConfig>(lq.clone()) {
+                                if cfg.libqrbit.enabled != parsed.enabled
+                                    || cfg.libqrbit.current_stealth_port != parsed.current_stealth_port
+                                {
+                                    needs_session_reload = true;
+                                }
+                                cfg.libqrbit = parsed;
+                                self.libqrbit.set_enabled(cfg.libqrbit.enabled).await;
+                            }
                         }
-                    }
-                    if let Some(sys) = params.get("system") {
-                        if let Ok(parsed) = serde_json::from_value(sys.clone()) {
-                            cfg.system = parsed;
+                        if let Some(http) = params.get("http") {
+                            if let Ok(parsed) = serde_json::from_value(http.clone()) {
+                                cfg.http = parsed;
+                            }
                         }
+                        if let Some(sys) = params.get("system") {
+                            if let Ok(parsed) = serde_json::from_value(sys.clone()) {
+                                cfg.system = parsed;
+                            }
+                        }
+                        let _ = cfg.save_to_file(&self.config_path).await;
+                        cfg.clone()
+                    };
+
+                    if needs_session_reload {
+                        self.engine.reload_rqbit_session().await;
+                    } else if needs_rate_limit_update {
+                        self.engine.apply_live_bandwidth_limits().await;
                     }
-                    let _ = cfg.save_to_file(&self.config_path).await;
-                    Ok(json!({ "success": true, "settings": &*cfg }))
+                    Ok(json!({ "success": true, "settings": resp_cfg }))
                 } else {
                     Err("Missing settings payload".to_string())
                 }

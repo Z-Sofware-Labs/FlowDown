@@ -15,7 +15,7 @@ const __dirname = path.dirname(__filename);
 
 // Read version directly from package.json for consistency
 const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
-const APP_VERSION = pkg.version || '2.1.1';
+const APP_VERSION = pkg.version || '2.1.2';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3000;

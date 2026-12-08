@@ -255,37 +255,37 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                     </>
                   ) : tor.status === 'stealth_active' ? (
                     <>
-                      <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                      <span className={`truncate ${isSelected ? 'text-white font-semibold' : 'text-emerald-700 dark:text-emerald-300 font-medium'}`}>
+                      <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#1A7F37] dark:text-white' : 'text-[#1A7F37] dark:text-emerald-400'}`} />
+                      <span className={`truncate ${isSelected ? 'text-[#1A7F37] dark:text-white font-semibold' : 'text-[#1A7F37] dark:text-emerald-300 font-medium'}`}>
                         libqrbit Stealth
                       </span>
                     </>
                   ) : tor.status === 'throttled' ? (
                     <>
-                      <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-rose-600 dark:text-rose-400'}`} />
-                      <span className={`truncate ${isSelected ? 'text-white font-semibold' : 'text-rose-700 dark:text-rose-400 font-medium'}`}>
+                      <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400'}`} />
+                      <span className={`truncate ${isSelected ? 'text-[#CF222E] dark:text-white font-semibold' : 'text-[#CF222E] dark:text-rose-400 font-medium'}`}>
                         ISP Throttled!
                       </span>
                     </>
                   ) : tor.status === 'seeding' ? (
                     <>
-                      <Upload className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-[var(--os-accent)]'}`} />
-                      <span className={`truncate ${isSelected ? 'text-white' : 'text-[var(--os-accent)]'}`}>Seeding</span>
+                      <Upload className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[var(--os-accent)]'}`} />
+                      <span className={`truncate ${isSelected ? 'text-[var(--os-selected-row-text)] font-medium' : 'text-[var(--os-accent)]'}`}>Seeding</span>
                     </>
                   ) : tor.status === 'paused' ? (
                     <>
-                      <PauseCircle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-amber-600 dark:text-amber-400'}`} />
-                      <span className={`truncate ${isSelected ? 'text-white' : 'text-amber-700 dark:text-amber-300'}`}>Paused</span>
+                      <PauseCircle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-700 dark:text-white' : 'text-amber-600 dark:text-amber-400'}`} />
+                      <span className={`truncate ${isSelected ? 'text-amber-800 dark:text-white font-medium' : 'text-amber-700 dark:text-amber-300'}`}>Paused</span>
                     </>
                   ) : tor.status === 'checking' ? (
                     <>
-                      <RefreshCw className={`w-3.5 h-3.5 shrink-0 animate-spin ${isSelected ? 'text-white' : 'text-[var(--os-accent)]'}`} />
-                      <span className={`truncate ${isSelected ? 'text-white' : 'text-[var(--os-accent)]'}`}>Checking...</span>
+                      <RefreshCw className={`w-3.5 h-3.5 shrink-0 animate-spin ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[var(--os-accent)]'}`} />
+                      <span className={`truncate ${isSelected ? 'text-[var(--os-selected-row-text)] font-medium' : 'text-[var(--os-accent)]'}`}>Checking...</span>
                     </>
                   ) : (
                     <>
-                      <Download className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-                      <span className={`truncate ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[var(--os-text)]'}`}>Downloading</span>
+                      <Download className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#1A7F37] dark:text-white' : 'text-[#1A7F37] dark:text-emerald-400'}`} />
+                      <span className={`truncate ${isSelected ? 'text-[var(--os-selected-row-text)] font-medium' : 'text-[var(--os-text)]'}`}>Downloading</span>
                     </>
                   )}
                 </div>
@@ -299,12 +299,12 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                   className={
                     tor.downloadSpeed > 0
                       ? isSelected
-                        ? 'text-white font-bold'
+                        ? 'text-[#1A7F37] dark:text-white font-bold'
                         : tor.status === 'throttled'
-                        ? 'text-rose-600 dark:text-rose-400 font-semibold'
-                        : 'text-emerald-700 dark:text-emerald-400 font-bold'
+                        ? 'text-[#CF222E] dark:text-rose-400 font-semibold'
+                        : 'text-[#1A7F37] dark:text-emerald-400 font-bold'
                       : isSelected
-                      ? 'text-white/75'
+                      ? 'text-[#57606A] dark:text-white/75'
                       : 'text-[var(--os-text-muted)]'
                   }
                 >
@@ -320,10 +320,10 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                 className={`${cellPad} text-right font-mono text-[11px] truncate ${
                   tor.uploadSpeed > 0
                     ? isSelected
-                      ? 'text-white font-medium'
+                      ? 'text-[var(--os-selected-row-text)] font-medium'
                       : 'text-[var(--os-accent)] font-medium'
                     : isSelected
-                    ? 'text-white/75'
+                    ? 'text-[#57606A] dark:text-white/75'
                     : 'text-[var(--os-text-muted)]'
                 }`}
               >
@@ -1062,7 +1062,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               }
               className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
-              <Square className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 group-hover:text-white fill-rose-500/20" />
+              <Square className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 dark:group-hover:text-white fill-rose-500/20" />
               <span>{contextMenu.isMulti ? `Stop (${selectedIds.length})` : 'Stop'}</span>
             </button>
           ) : (
@@ -1078,7 +1078,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               }
               className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
-              <Play className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:text-white" />
+              <Play className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 dark:group-hover:text-white" />
               <span>{contextMenu.isMulti ? `Resume (${selectedIds.length})` : 'Resume'}</span>
             </button>
           )}
@@ -1096,7 +1096,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             }
             className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
-            <Pause className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 group-hover:text-white" />
+            <Pause className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 dark:group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Pause (${selectedIds.length})` : 'Pause'}</span>
           </button>
 
@@ -1114,10 +1114,10 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <span className="flex items-center gap-2.5">
-              <RefreshCw className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
+              <RefreshCw className="w-3.5 h-3.5 text-[var(--os-accent)] dark:group-hover:text-white" />
               <span>{contextMenu.isMulti ? `Force Recheck (${selectedIds.length})` : 'Force Recheck'}</span>
             </span>
-            <span className="text-[10px] font-mono text-[var(--os-text-muted)] group-hover:text-white/80">F5</span>
+            <span className="text-[10px] font-mono text-[var(--os-text-muted)] dark:group-hover:text-white/80">F5</span>
           </button>
 
           <div className="my-1 border-t border-[var(--os-border-subtle)]" />
@@ -1132,7 +1132,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               }}
               className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
-              <FileText className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400 group-hover:text-white" />
+              <FileText className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400 dark:group-hover:text-white" />
               <span>Open file</span>
             </button>
           )}
@@ -1146,7 +1146,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             }}
             className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
-            <FolderOpen className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 group-hover:text-white" />
+            <FolderOpen className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 dark:group-hover:text-white" />
             <span>Open destination folder</span>
           </button>
 
@@ -1161,10 +1161,10 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit text-left transition-colors group"
           >
             <span className="flex items-center gap-2.5">
-              <Pencil className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
+              <Pencil className="w-3.5 h-3.5 text-[var(--os-accent)] dark:group-hover:text-white" />
               <span>Rename...</span>
             </span>
-            <span className="text-[10px] font-mono text-[var(--os-text-muted)] group-hover:text-white/80">F2</span>
+            <span className="text-[10px] font-mono text-[var(--os-text-muted)] dark:group-hover:text-white/80">F2</span>
           </button>
 
           <div className="my-1 border-t border-[var(--os-border-subtle)]" />
@@ -1179,7 +1179,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             }}
             className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
-            <Copy className="w-3.5 h-3.5 text-[var(--os-text-muted)] group-hover:text-white" />
+            <Copy className="w-3.5 h-3.5 text-[var(--os-text-muted)] dark:group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Copy names (${selectedIds.length})` : 'Copy name'}</span>
           </button>
 
@@ -1193,7 +1193,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             }}
             className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
-            <Hash className="w-3.5 h-3.5 text-[var(--os-text-muted)] group-hover:text-white" />
+            <Hash className="w-3.5 h-3.5 text-[var(--os-text-muted)] dark:group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Copy info hashes (${selectedIds.length})` : 'Copy info hash'}</span>
           </button>
 
@@ -1207,7 +1207,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             }}
             className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
-            <Link className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
+            <Link className="w-3.5 h-3.5 text-[var(--os-accent)] dark:group-hover:text-white" />
             <span>{contextMenu.isMulti ? `Copy magnet links (${selectedIds.length})` : 'Copy magnet link'}</span>
           </button>
 
@@ -1229,10 +1229,10 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <Gauge className={`w-3.5 h-3.5 ${openSubmenu === 'priority' ? 'text-white' : 'text-[var(--os-accent)] group-hover:text-white'}`} />
+                <Gauge className={`w-3.5 h-3.5 ${openSubmenu === 'priority' ? 'text-white' : 'text-[var(--os-accent)] dark:group-hover:text-white'}`} />
                 <span>Bandwidth Allocation</span>
               </span>
-              <ChevronRight className={`w-3.5 h-3.5 ${openSubmenu === 'priority' ? 'text-white' : 'text-[var(--os-text-muted)] group-hover:text-white'}`} />
+              <ChevronRight className={`w-3.5 h-3.5 ${openSubmenu === 'priority' ? 'text-white' : 'text-[var(--os-text-muted)] dark:group-hover:text-white'}`} />
             </button>
 
             {openSubmenu === 'priority' && (
@@ -1261,7 +1261,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
                     >
                       <span>{p}</span>
                       {isCurrent && (
-                        <Check className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
+                        <Check className="w-3.5 h-3.5 text-[var(--os-accent)] dark:group-hover:text-white" />
                       )}
                     </button>
                   );
@@ -1280,10 +1280,10 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
             <span className="flex items-center gap-2.5">
-              <Info className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
+              <Info className="w-3.5 h-3.5 text-[var(--os-accent)] dark:group-hover:text-white" />
               <span>Download Info...</span>
             </span>
-            <span className="text-[10px] font-mono text-[var(--os-text-muted)] group-hover:text-white/80">Enter</span>
+            <span className="text-[10px] font-mono text-[var(--os-text-muted)] dark:group-hover:text-white/80">Enter</span>
           </button>
 
           <div className="my-1 border-t border-[var(--os-border-subtle)]" />
@@ -1317,7 +1317,7 @@ export const QtTransferTable: React.FC<QtTransferTableProps> = ({
             onClick={handleResetColumns}
             className="w-full flex items-center gap-2.5 px-3 py-1.5 hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[var(--os-accent)] group-hover:text-white" />
+            <RefreshCw className="w-3.5 h-3.5 text-[var(--os-accent)] dark:group-hover:text-white" />
             <span>Reset columns layout</span>
           </button>
         </div>

@@ -299,21 +299,21 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
               className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Sidebar Categories</span>
-              {showSidebar && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
+              {showSidebar && <span className="text-[var(--os-accent)] dark:group-hover:text-white font-bold">✓</span>}
             </button>
             <button
               onClick={() => handleAction(() => onToggleDetailTabs?.())}
               className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Bottom Detail Tabs</span>
-              {showDetailTabs && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
+              {showDetailTabs && <span className="text-[var(--os-accent)] dark:group-hover:text-white font-bold">✓</span>}
             </button>
             <button
               onClick={() => handleAction(() => onToggleStatusBar?.())}
               className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Status Bar</span>
-              {showStatusBar && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
+              {showStatusBar && <span className="text-[var(--os-accent)] dark:group-hover:text-white font-bold">✓</span>}
             </button>
           </div>
         )}
@@ -345,7 +345,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
                 }`}
               >
                 <span className="font-semibold">libqrbit Stealth Suite</span>
-                <ChevronRight className="w-3 h-3 text-[var(--os-text-muted)] group-hover:text-white" />
+                <ChevronRight className="w-3 h-3 text-[var(--os-text-muted)] dark:group-hover:text-white" />
               </button>
 
               {/* Cascading Submenu Flyout */}
@@ -364,7 +364,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
                     className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
                   >
                     <span>Packet Morphing Shield</span>
-                    {libqrbitActive && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
+                    {libqrbitActive && <span className="text-[var(--os-accent)] dark:group-hover:text-white font-bold">✓</span>}
                   </button>
 
                   <button
@@ -391,7 +391,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
               className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors group"
             >
               <span>Alternative Speed Limits (Turtle)</span>
-              {turtleActive && <span className="text-[var(--os-accent)] group-hover:text-white font-bold">✓</span>}
+              {turtleActive && <span className="text-[var(--os-accent)] dark:group-hover:text-white font-bold">✓</span>}
             </button>
 
             <button

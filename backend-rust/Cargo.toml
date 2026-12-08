@@ -1,6 +1,6 @@
 [package]
 name = "qrbitd"
-version = "2.1.1"
+version = "2.1.2"
 edition = "2021"
 authors = ["Z Software Labs"]
 description = "High-performance headless BitTorrent and multi-segment HTTP download daemon with libqrbit anti-throttling"
@@ -26,9 +26,6 @@ tokio-util = { version = "0.7", features = ["codec", "io"] }
 # libqrbit Anti-Throttling & Obfuscation
 rand = "0.8"
 ring = "0.17"
-
-# Local Inter-Process Communication (Unix Domain Sockets & Windows Named Pipes)
-interprocess = { version = "1.2", features = ["tokio"] }
 
 # System, Filesystem & Hardware Inspection
 sysinfo = "0.30"

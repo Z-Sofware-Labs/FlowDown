@@ -133,6 +133,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   const [pexEnabled, setPexEnabled] = useState(limits.pexEnabled ?? true);
   const [lsdEnabled, setLsdEnabled] = useState(limits.lsdEnabled ?? true);
   const [utpEnabled, setUtpEnabled] = useState(limits.utpEnabled ?? true);
+  const [socks5Proxy, setSocks5Proxy] = useState(limits.socks5Proxy ?? '');
   const [encryptionRequirement, setEncryptionRequirement] = useState<'require' | 'prefer' | 'allow'>(limits.encryptionRequirement ?? 'prefer');
 
   // libqrbit settings
@@ -238,11 +239,11 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
           setUpdateReleaseUrl(res.releaseUrl || 'https://github.com/Z-Sofware-Labs/FlowDown/releases');
         }
       } else {
-        setUpdateStatusText(`✓ Up to date (v${res?.currentVersion || '2.1.1'} Stable)`);
+        setUpdateStatusText(`✓ Up to date (v${res?.currentVersion || '2.1.2'} Stable)`);
       }
     } catch (err: any) {
       setUpdateStatusText(
-        err?.message ? `Update error: ${err.message}` : '✓ FlowDown is up to date (v2.1.1 Stable).'
+        err?.message ? `Update error: ${err.message}` : '✓ FlowDown is up to date (v2.1.2 Stable).'
       );
     } finally {
       setIsCheckingUpdate(false);
@@ -337,6 +338,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
       pexEnabled,
       lsdEnabled,
       utpEnabled,
+      socks5Proxy: socks5Proxy.trim(),
       encryptionRequirement,
     });
 
@@ -403,6 +405,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
         pexEnabled,
         lsdEnabled,
         utpEnabled,
+      socks5Proxy: socks5Proxy.trim(),
         encryptionRequirement,
       },
       libqrbitConfig: {
@@ -1309,6 +1312,21 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                       <span>uTP Protocol</span>
                     </label>
                   </div>
+
+                  {/* SOCKS5 Proxy URL (bypasses ISP DPI when configured) */}
+                  <div className="pt-2 border-t border-[var(--os-border-subtle)] space-y-1">
+                    <label className="text-[11px] font-medium text-[var(--os-text)] flex items-center">
+                      <span>SOCKS5 Proxy URL (Optional):</span>
+                      <OptionTooltip text="Route all BitTorrent peer connections through a SOCKS5 proxy (e.g. socks5://127.0.0.1:1080 or socks5://user:pass@host:port) to bypass ISP DPI throttling. Applied immediately on Save." />
+                    </label>
+                    <input
+                      type="text"
+                      value={socks5Proxy}
+                      onChange={(e) => setSocks5Proxy(e.target.value)}
+                      placeholder="socks5://127.0.0.1:1080 (leave empty for direct)"
+                      className="w-full px-2.5 py-1 rounded bg-[var(--os-bg-content)] border border-[var(--os-border)] text-[var(--os-text)] font-mono text-[11px] focus:outline-none focus:border-[var(--os-accent)]"
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -1454,7 +1472,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                           <span>Software Updates</span>
                         </div>
                         <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                          v2.1.1 Stable
+                          v2.1.2 Stable
                         </span>
                       </div>
 
@@ -1619,10 +1637,9 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
             <button
               type="button"
               onClick={handleApplyAll}
-              className="px-5 py-1.5 rounded-md bg-[var(--os-accent)] hover:bg-[var(--os-accent-hover)] text-white text-xs font-semibold shadow-2xs flex items-center gap-1.5 transition-colors"
+              className="px-5 py-1.5 rounded-md bg-[var(--os-accent)] hover:bg-[var(--os-accent-hover)] text-white text-xs font-semibold shadow-2xs transition-colors"
             >
-              <Check className="w-3.5 h-3.5" />
-              <span>OK</span>
+              OK
             </button>
           </div>
         </div>

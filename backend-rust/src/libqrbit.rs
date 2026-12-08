@@ -502,7 +502,7 @@ pub async fn resolve_host_doh(host: &str, port: u16) -> Result<Vec<SocketAddr>, 
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_millis(2500))
-        .user_agent("FlowDown/2.1.1")
+        .user_agent("FlowDown/2.1.2")
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -613,11 +613,18 @@ impl LibqrbitEngine {
         for _ in 0..12 {
             let port: u16 = rand::thread_rng().gen_range(lo..=hi);
             let addr: SocketAddr = format!("0.0.0.0:{}", port).parse().unwrap();
-            if let Ok(sock) = UdpSocket::bind(addr).await {
-                *self.socket.write().await = Some(sock);
+            // Probe both UDP and TCP availability, then immediately drop the probe sockets
+            // so librqbit can genuinely bind TCP+uTP on this exact ephemeral port.
+            if let (Ok(udp_probe), Ok(tcp_probe)) = (
+                UdpSocket::bind(addr).await,
+                TcpListener::bind(addr).await,
+            ) {
+                drop(udp_probe);
+                drop(tcp_probe);
+                *self.socket.write().await = None;
                 *self.current_port.write().await = port;
                 info!(
-                    "[libqrbit] Bound ephemeral stealth UDP socket on port {}",
+                    "[libqrbit] Verified and reserved ephemeral port {} for librqbit TCP+uTP",
                     port
                 );
                 return Ok(port);
@@ -627,10 +634,11 @@ impl LibqrbitEngine {
         // Fallback to OS assigned port
         let sock = UdpSocket::bind("0.0.0.0:0").await?;
         let port = sock.local_addr()?.port();
-        *self.socket.write().await = Some(sock);
+        drop(sock);
+        *self.socket.write().await = None;
         *self.current_port.write().await = port;
         info!(
-            "[libqrbit] Fallback bound stealth socket to OS port {}",
+            "[libqrbit] Fallback reserved OS ephemeral port {} for librqbit",
             port
         );
         Ok(port)
@@ -708,15 +716,52 @@ impl LibqrbitEngine {
     pub async fn analyze_evasion(&self) -> EvasionDiagnosticResult {
         let mut notes = Vec::new();
 
-        // Stage 1: Bind/verify ephemeral port (49152..=65535) vs port 6881
-        let port_6881_ok = UdpSocket::bind("0.0.0.0:6881").await.is_ok()
-            && TcpListener::bind("0.0.0.0:6881").await.is_ok();
+        // Stage 1: Verify real ephemeral TCP+uTP port (49152..=65535) AND probe real outbound BEP-15 UDP tracker reachability
         let current_port = match self.bind_ephemeral_port(49152, 65535).await {
             Ok(p) => p,
             Err(_) => self.get_port().await,
         };
         let udp_ephemeral_ok = current_port >= 1024;
         let stealth_enabled_now = self.is_enabled().await;
+
+        // Real outbound BEP-15 UDP tracker connect handshake to tracker.opentrackr.org:1337
+        let udp_tracker_reachable = async {
+            let addrs = resolve_host_doh("tracker.opentrackr.org", 1337).await.ok()?;
+            let target = addrs.into_iter().find(|a| a.is_ipv4())?;
+            let sock = UdpSocket::bind("0.0.0.0:0").await.ok()?;
+            let tx_id: u32 = rand::thread_rng().gen();
+            let mut req = [0u8; 16];
+            req[0..8].copy_from_slice(&0x0000_0417_2710_1980u64.to_be_bytes());
+            req[8..12].copy_from_slice(&0u32.to_be_bytes()); // action = connect
+            req[12..16].copy_from_slice(&tx_id.to_be_bytes());
+            sock.send_to(&req, target).await.ok()?;
+            let mut resp = [0u8; 64];
+            let n = tokio::time::timeout(Duration::from_millis(1500), sock.recv(&mut resp))
+                .await
+                .ok()?
+                .ok()?;
+            if n >= 16 {
+                let action = u32::from_be_bytes([resp[0], resp[1], resp[2], resp[3]]);
+                let rtx = u32::from_be_bytes([resp[4], resp[5], resp[6], resp[7]]);
+                Some(action == 0 && rtx == tx_id)
+            } else {
+                Some(false)
+            }
+        }
+        .await
+        .unwrap_or(false);
+
+        if udp_tracker_reachable {
+            notes.push(format!(
+                "Outbound BEP-15 UDP tracker handshake succeeded (tracker.opentrackr.org:1337). Ephemeral TCP+uTP port :{} ready for librqbit.",
+                current_port
+            ));
+        } else {
+            notes.push(format!(
+                "Outbound BEP-15 UDP tracker handshake timed out or was blocked by ISP/firewall; librqbit will rely on TCP/HTTP trackers + DHT on port :{}.",
+                current_port
+            ));
+        }
 
         // Stage 2: Compare System UDP:53 DNS vs Encrypted DoH (Cloudflare 1.1.1.1) for a real BitTorrent tracker
         let sys_dns_t0 = Instant::now();
@@ -759,7 +804,7 @@ impl LibqrbitEngine {
 
         let client = reqwest::Client::builder()
             .timeout(Duration::from_millis(3000))
-            .user_agent("FlowDown/2.1.1")
+            .user_agent("FlowDown/2.1.2")
             .build()
             .unwrap_or_default();
 
@@ -869,8 +914,8 @@ impl LibqrbitEngine {
             current_port,
             udp_bound_port: current_port,
             udp_ephemeral_ok,
-            quic_masquerade_ready: udp_ephemeral_ok && doh_working,
-            port_6881_blocked: !port_6881_ok,
+            quic_masquerade_ready: udp_ephemeral_ok && udp_tracker_reachable && doh_working,
+            port_6881_blocked: !udp_tracker_reachable,
             tls_probe_latency_ms,
             tcp_443_latency_ms: tls_probe_latency_ms,
             tcp_443_reachable: tls_ok,
@@ -892,4 +937,362 @@ impl LibqrbitEngine {
             notes,
         }
     }
+}
+
+/// Starts a local SOCKS5 bridge on `127.0.0.1:<ephemeral>` that transparently upgrades
+/// `librqbit`'s outgoing BitTorrent TCP peer connections to real MSE/PE (768-bit DH + RC4-drop1024).
+///
+/// - When `require_encryption == false` ("prefer" mode): tries MSE/PE first; if the peer
+///   rejects MSE/PE, automatically falls back to a standard plaintext BitTorrent TCP connection.
+/// - When `require_encryption == true` ("require" mode): enforces RC4 encryption and drops
+///   peers that refuse MSE/PE.
+pub async fn start_mse_socks5_bridge(require_encryption: bool) -> Result<String, String> {
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(|e| format!("Failed to bind local MSE/PE SOCKS5 bridge: {}", e))?;
+    let port = listener
+        .local_addr()
+        .map_err(|e| format!("Failed to read MSE/PE bridge port: {}", e))?
+        .port();
+
+    info!(
+        "[libqrbit] MSE/PE SOCKS5 bridge listening on 127.0.0.1:{} (require_encryption={})",
+        port, require_encryption
+    );
+
+    tokio::spawn(async move {
+        loop {
+            match listener.accept().await {
+                Ok((client, _)) => {
+                    let _ = client.set_nodelay(true);
+                    tokio::spawn(async move {
+                        let _ = handle_mse_socks5_client(client, require_encryption).await;
+                    });
+                }
+                Err(_) => {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            }
+        }
+    });
+
+    Ok(format!("socks5://127.0.0.1:{}", port))
+}
+
+async fn handle_mse_socks5_client(
+    mut client: TcpStream,
+    require_encryption: bool,
+) -> Result<(), String> {
+    // 1. SOCKS5 greeting: [VER=5, NMETHODS, METHODS...]
+    let mut ver_n = [0u8; 2];
+    tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut ver_n))
+        .await
+        .map_err(|_| "SOCKS5 greeting timeout".to_string())?
+        .map_err(|e| e.to_string())?;
+    if ver_n[0] != 5 {
+        return Err("Unsupported SOCKS version".to_string());
+    }
+    let mut methods = vec![0u8; ver_n[1] as usize];
+    client.read_exact(&mut methods).await.map_err(|e| e.to_string())?;
+    client.write_all(&[5, 0]).await.map_err(|e| e.to_string())?; // No auth
+
+    // 2. SOCKS5 CONNECT request: [VER=5, CMD=1, RSV=0, ATYP, DST.ADDR, DST.PORT]
+    let mut req_hdr = [0u8; 4];
+    tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut req_hdr))
+        .await
+        .map_err(|_| "SOCKS5 request timeout".to_string())?
+        .map_err(|e| e.to_string())?;
+    if req_hdr[0] != 5 || req_hdr[1] != 1 {
+        let _ = client.write_all(&[5, 7, 0, 1, 0, 0, 0, 0, 0, 0]).await;
+        return Err("Unsupported SOCKS5 command".to_string());
+    }
+
+    let target_addr: SocketAddr = match req_hdr[3] {
+        1 => {
+            let mut buf = [0u8; 6];
+            client.read_exact(&mut buf).await.map_err(|e| e.to_string())?;
+            let ip = std::net::Ipv4Addr::new(buf[0], buf[1], buf[2], buf[3]);
+            let port = u16::from_be_bytes([buf[4], buf[5]]);
+            SocketAddr::new(IpAddr::V4(ip), port)
+        }
+        4 => {
+            let mut buf = [0u8; 18];
+            client.read_exact(&mut buf).await.map_err(|e| e.to_string())?;
+            let mut octets = [0u8; 16];
+            octets.copy_from_slice(&buf[0..16]);
+            let ip = std::net::Ipv6Addr::from(octets);
+            let port = u16::from_be_bytes([buf[16], buf[17]]);
+            SocketAddr::new(IpAddr::V6(ip), port)
+        }
+        3 => {
+            let mut len_buf = [0u8; 1];
+            client.read_exact(&mut len_buf).await.map_err(|e| e.to_string())?;
+            let mut domain = vec![0u8; len_buf[0] as usize];
+            client.read_exact(&mut domain).await.map_err(|e| e.to_string())?;
+            let mut port_buf = [0u8; 2];
+            client.read_exact(&mut port_buf).await.map_err(|e| e.to_string())?;
+            let port = u16::from_be_bytes(port_buf);
+            let host = String::from_utf8_lossy(&domain).into_owned();
+            let resolved = tokio::net::lookup_host((host.as_str(), port))
+                .await
+                .map_err(|e| e.to_string())?
+                .next()
+                .ok_or_else(|| "DNS resolution failed".to_string())?;
+            resolved
+        }
+        _ => {
+            let _ = client.write_all(&[5, 8, 0, 1, 0, 0, 0, 0, 0, 0]).await;
+            return Err("Unsupported ATYP".to_string());
+        }
+    };
+
+    // Reply SOCKS5 success so librqbit sends its 68-byte BitTorrent handshake
+    client
+        .write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0])
+        .await
+        .map_err(|e| e.to_string())?;
+    client.flush().await.map_err(|e| e.to_string())?;
+
+    // 3. Read initial 68 bytes from librqbit to inspect for BitTorrent handshake
+    let mut initial = [0u8; 68];
+    let mut filled = 0usize;
+    while filled < 68 {
+        match tokio::time::timeout(Duration::from_secs(4), client.read(&mut initial[filled..])).await {
+            Ok(Ok(0)) => return Ok(()),
+            Ok(Ok(n)) => {
+                filled += n;
+                // If first 20 bytes are clearly NOT BitTorrent handshake, stop waiting for 68 bytes
+                if filled >= 20 && (initial[0] != 19 || &initial[1..20] != b"BitTorrent protocol") {
+                    break;
+                }
+            }
+            _ => break,
+        }
+    }
+    if filled == 0 {
+        return Ok(());
+    }
+
+    let is_bt_handshake =
+        filled == 68 && initial[0] == 19 && &initial[1..20] == b"BitTorrent protocol";
+
+    if !is_bt_handshake {
+        // Non-BT traffic: direct plaintext passthrough
+        let mut remote = tokio::time::timeout(Duration::from_secs(8), TcpStream::connect(target_addr))
+            .await
+            .map_err(|_| "Direct connect timeout".to_string())?
+            .map_err(|e| e.to_string())?;
+        let _ = remote.set_nodelay(true);
+        remote.write_all(&initial[..filled]).await.map_err(|e| e.to_string())?;
+        let _ = tokio::io::copy_bidirectional(&mut client, &mut remote).await;
+        return Ok(());
+    }
+
+    let mut info_hash = [0u8; 20];
+    info_hash.copy_from_slice(&initial[28..48]);
+
+    // 4. Attempt real MSE/PE (768-bit DH + RC4-drop1024) handshake with remote peer
+    match try_mse_bridge_handshake(target_addr, info_hash, &initial, require_encryption).await {
+        Ok((remote, ciphers)) => {
+            relay_mse_streams(client, remote, ciphers).await;
+            Ok(())
+        }
+        Err(_) if !require_encryption => {
+            // Peer doesn't support MSE/PE -> clean plaintext fallback in "prefer" mode
+            let mut remote =
+                tokio::time::timeout(Duration::from_secs(8), TcpStream::connect(target_addr))
+                    .await
+                    .map_err(|_| "Fallback connect timeout".to_string())?
+                    .map_err(|e| e.to_string())?;
+            let _ = remote.set_nodelay(true);
+            remote.write_all(&initial).await.map_err(|e| e.to_string())?;
+            remote.flush().await.map_err(|e| e.to_string())?;
+            let _ = tokio::io::copy_bidirectional(&mut client, &mut remote).await;
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
+}
+
+async fn try_mse_bridge_handshake(
+    addr: SocketAddr,
+    info_hash: [u8; 20],
+    bt_handshake: &[u8; 68],
+    require_encryption: bool,
+) -> Result<(TcpStream, Option<(Rc4Cipher, Rc4Cipher)>), String> {
+    let mut stream = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(addr))
+        .await
+        .map_err(|_| "MSE connect timeout".to_string())?
+        .map_err(|e| e.to_string())?;
+    let _ = stream.set_nodelay(true);
+
+    let p = U768::from_be_bytes(&MSE_DH_PRIME);
+    let mut xa = [0u8; 20];
+    let pad_a_len: usize = rand::thread_rng().gen_range(16..=96);
+    let mut pad_a = vec![0u8; pad_a_len];
+    rand::thread_rng().fill(&mut xa);
+    rand::thread_rng().fill(&mut pad_a[..]);
+
+    // Step 1: Send YA (96 bytes) + random PadA
+    let ya = U768::pow2_mod(&xa, &p).to_be_bytes();
+    let mut step1 = Vec::with_capacity(96 + pad_a_len);
+    step1.extend_from_slice(&ya);
+    step1.extend_from_slice(&pad_a);
+    stream.write_all(&step1).await.map_err(|e| e.to_string())?;
+    stream.flush().await.map_err(|e| e.to_string())?;
+
+    // Step 2: Read YB (96 bytes)
+    let mut yb_bytes = [0u8; 96];
+    tokio::time::timeout(Duration::from_secs(4), stream.read_exact(&mut yb_bytes))
+        .await
+        .map_err(|_| "MSE YB timeout".to_string())?
+        .map_err(|e| e.to_string())?;
+
+    if yb_bytes[0] == 19 && &yb_bytes[1..20] == b"BitTorrent protocol" {
+        return Err("Peer sent plaintext handshake".to_string());
+    }
+
+    let yb = U768::from_be_bytes(&yb_bytes);
+    let s_bytes = yb.pow_mod(&xa, &p).to_be_bytes();
+
+    let key_a = sha1_bytes(&[b"keyA", &s_bytes, &info_hash]);
+    let key_b = sha1_bytes(&[b"keyB", &s_bytes, &info_hash]);
+    let mut enc_out = Rc4Cipher::new(&key_a);
+    let mut dec_in = Rc4Cipher::new(&key_b);
+
+    // Step 3: Send req1 + (req2 ^ req3) + ENCRYPT(VC + crypto_provide + PadC + IA)
+    let req1 = sha1_bytes(&[b"req1", &s_bytes]);
+    let req2 = sha1_bytes(&[b"req2", &info_hash]);
+    let req3 = sha1_bytes(&[b"req3", &s_bytes]);
+    let mut xor_mask = [0u8; 20];
+    for i in 0..20 {
+        xor_mask[i] = req2[i] ^ req3[i];
+    }
+
+    let crypto_provide: u32 = if require_encryption { 0x02 } else { 0x03 };
+    let mut enc_block = Vec::with_capacity(8 + 4 + 2 + 2 + 68);
+    enc_block.extend_from_slice(&[0u8; 8]); // VC
+    enc_block.extend_from_slice(&crypto_provide.to_be_bytes());
+    enc_block.extend_from_slice(&0u16.to_be_bytes()); // len(PadC) = 0
+    enc_block.extend_from_slice(&(bt_handshake.len() as u16).to_be_bytes()); // len(IA) = 68
+    enc_block.extend_from_slice(bt_handshake);
+    enc_out.apply(&mut enc_block);
+
+    let mut step3 = Vec::with_capacity(40 + enc_block.len());
+    step3.extend_from_slice(&req1);
+    step3.extend_from_slice(&xor_mask);
+    step3.extend_from_slice(&enc_block);
+    stream.write_all(&step3).await.map_err(|e| e.to_string())?;
+    stream.flush().await.map_err(|e| e.to_string())?;
+
+    // Step 4: Scan up to 616 bytes for remote encrypted VC
+    let mut expected_vc = [0u8; 8];
+    let mut vc_probe = dec_in.clone();
+    vc_probe.apply(&mut expected_vc);
+
+    let mut scan_buf = Vec::with_capacity(640);
+    let mut byte = [0u8; 1];
+    let mut vc_found = false;
+    for _ in 0..616 {
+        tokio::time::timeout(Duration::from_secs(4), stream.read_exact(&mut byte))
+            .await
+            .map_err(|_| "MSE VC sync timeout".to_string())?
+            .map_err(|e| e.to_string())?;
+        scan_buf.push(byte[0]);
+        if scan_buf.len() >= 8 && scan_buf[scan_buf.len() - 8..] == expected_vc {
+            vc_found = true;
+            break;
+        }
+    }
+    if !vc_found {
+        return Err("MSE VC marker not found".to_string());
+    }
+
+    // Advance dec_in past the 8-byte VC
+    let mut dummy_vc = [0u8; 8];
+    dec_in.apply(&mut dummy_vc);
+
+    // Read crypto_select (4 bytes) + len(PadD) (2 bytes)
+    let mut hdr = [0u8; 6];
+    tokio::time::timeout(Duration::from_secs(4), stream.read_exact(&mut hdr))
+        .await
+        .map_err(|_| "MSE crypto_select timeout".to_string())?
+        .map_err(|e| e.to_string())?;
+    dec_in.apply(&mut hdr);
+
+    let crypto_select = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]);
+    let pad_d_len = u16::from_be_bytes([hdr[4], hdr[5]]) as usize;
+    if pad_d_len > 512 {
+        return Err("Invalid MSE PadD length".to_string());
+    }
+    if pad_d_len > 0 {
+        let mut pad_d = vec![0u8; pad_d_len];
+        tokio::time::timeout(Duration::from_secs(4), stream.read_exact(&mut pad_d))
+            .await
+            .map_err(|_| "MSE PadD timeout".to_string())?
+            .map_err(|e| e.to_string())?;
+        dec_in.apply(&mut pad_d);
+    }
+
+    if (crypto_select & 0x02) != 0 {
+        // Full RC4 stream encryption negotiated
+        Ok((stream, Some((enc_out, dec_in))))
+    } else if (crypto_select & 0x01) != 0 && !require_encryption {
+        // Plaintext stream after encrypted handshake
+        Ok((stream, None))
+    } else {
+        Err("Peer rejected requested MSE crypto mode".to_string())
+    }
+}
+
+async fn relay_mse_streams(
+    client: TcpStream,
+    remote: TcpStream,
+    ciphers: Option<(Rc4Cipher, Rc4Cipher)>,
+) {
+    let (mut c_read, mut c_write) = client.into_split();
+    let (mut r_read, mut r_write) = remote.into_split();
+
+    let (mut enc_opt, mut dec_opt) = match ciphers {
+        Some((e, d)) => (Some(e), Some(d)),
+        None => (None, None),
+    };
+
+    let c2r = async {
+        let mut buf = vec![0u8; 16 * 1024];
+        loop {
+            match c_read.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if let Some(ref mut enc) = enc_opt {
+                        enc.apply(&mut buf[..n]);
+                    }
+                    if r_write.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        let _ = r_write.shutdown().await;
+    };
+
+    let r2c = async {
+        let mut buf = vec![0u8; 16 * 1024];
+        loop {
+            match r_read.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if let Some(ref mut dec) = dec_opt {
+                        dec.apply(&mut buf[..n]);
+                    }
+                    if c_write.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        let _ = c_write.shutdown().await;
+    };
+
+    tokio::join!(c2r, r2c);
 }

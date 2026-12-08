@@ -62,7 +62,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
                 let _ = std::fs::remove_file("transfers.json");
             }
 
-            let cfg = config::DaemonConfig::load_from_file(&config_path)
+            let mut cfg = config::DaemonConfig::load_from_file(&config_path)
                 .await
                 .unwrap_or_default();
 
@@ -70,6 +70,15 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
                 cfg.libqrbit.current_stealth_port,
                 cfg.libqrbit.enabled,
             ));
+            if cfg.libqrbit.random_port_on_startup {
+                if let Ok(port) = lq
+                    .bind_ephemeral_port(cfg.libqrbit.stealth_port_min, cfg.libqrbit.stealth_port_max)
+                    .await
+                {
+                    cfg.libqrbit.current_stealth_port = port;
+                    let _ = cfg.save_to_file(&config_path).await;
+                }
+            }
             let shared_cfg: config::SharedConfig = Arc::new(RwLock::new(cfg));
             let eng = Arc::new(engine::DaemonEngine::new(
                 shared_cfg.clone(),
@@ -131,7 +140,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.1.1".to_string()
+    "2.1.2".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -630,7 +639,7 @@ async fn download_and_launch_update(
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.1.1")
+        .user_agent("FlowDown-Updater/2.1.2")
         .build()
         .map_err(|e| e.to_string())?;
 

@@ -1,4 +1,4 @@
-import { HttpSettings, BandwidthLimits, LibqrbitConfig, SystemSettings } from '../types';
+import { HttpSettings, BandwidthLimits, LibqrbitConfig, SystemSettings, PeerInfo, TrackerInfo } from '../types';
 
 export interface FsInfoResponse {
   path: string;
@@ -154,7 +154,7 @@ export async function callRpc<T = any>(method: string, params?: Record<string, u
 
 export const apiClient = {
   callRpc,
-  // 1. Fetch persistent settings from backend
+  // 1. Fetch persistent settings from backend (Rust RPC first, then Express /api/settings, then localStorage)
   async getSettings(): Promise<{
     httpSettings?: Partial<HttpSettings>;
     bandwidthLimits?: Partial<BandwidthLimits>;
@@ -162,32 +162,213 @@ export const apiClient = {
     systemSettings?: Partial<SystemSettings>;
   } | null> {
     try {
-      const res = await fetch('/api/settings');
-      if (!res.ok) return null;
-      const data = await res.json();
-      return data.settings;
+      const raw = await callRpc<any>('settings.get');
+      if (raw && typeof raw === 'object') {
+        const lq = raw.libqrbit || {};
+        const bw = raw.bandwidth || {};
+        const http = raw.http || {};
+        const sys = raw.system || {};
+        return {
+          systemSettings: {
+            downloadDirectory: raw.download_directory || undefined,
+            viewMode: (sys.theme_mode as 'dark' | 'light' | 'system') || undefined,
+            autoSubfolders: sys.auto_subfolders,
+            associateTorrents: sys.associate_torrents,
+            associateMagnets: sys.associate_magnets,
+            startOnBoot: sys.start_on_boot,
+            minimizeToTray: sys.minimize_to_tray,
+            autoCheckUpdates: sys.auto_check_updates,
+          },
+          libqrbitConfig: {
+            enabled: lq.enabled,
+            autoDetectThrottling: lq.auto_detect_throttling,
+            aggressivePacketMorph: lq.aggressive_packet_morph,
+            multiPathFragmentation: lq.multi_path_fragmentation,
+            decoyEchoTunnel: lq.decoy_echo_tunnel,
+            portHopping: lq.port_hopping,
+            randomPortOnStartup: lq.random_port_on_startup,
+            currentStealthPort: lq.current_stealth_port,
+            dpiEvasionProfile: lq.dpi_evasion_profile,
+            fecOverheadRatio: lq.fec_overhead_ratio,
+            packetPaddingJitterMs: lq.packet_padding_jitter_ms,
+          },
+          bandwidthLimits: {
+            globalDownloadLimit: bw.global_download_limit_kbps,
+            globalUploadLimit: bw.global_upload_limit_kbps,
+            altSpeedActive: bw.alt_speed_active,
+            altDownloadLimit: bw.alt_download_limit_kbps,
+            altUploadLimit: bw.alt_upload_limit_kbps,
+            dhtEnabled: bw.dht_enabled,
+            pexEnabled: bw.pex_enabled,
+            lsdEnabled: bw.lsd_enabled,
+            utpEnabled: bw.utp_enabled,
+            maxTotalConnections: bw.max_total_connections,
+            maxConnectionsPerTorrent: bw.max_connections_per_torrent,
+            halfOpenConnections: bw.half_open_connections,
+            uploadSlotsPerTorrent: bw.upload_slots_per_torrent,
+            socks5Proxy: bw.socks5_proxy || '',
+          },
+          httpSettings: {
+            defaultSegments: http.default_segments,
+            maxConcurrentFiles: http.max_concurrent_files,
+            bufferSize: http.buffer_size,
+            timeoutSeconds: http.timeout_seconds,
+            maxRetries: http.max_retries,
+            userAgent: http.user_agent,
+            customUserAgent: http.custom_user_agent,
+            refererMode: http.referer_mode,
+            customReferer: http.custom_referer,
+            dohResolver: http.doh_resolver,
+            tcpWindowScaling: http.tcp_window_scaling,
+            keepAlive: http.keep_alive,
+            http2Multiplex: http.http2_multiplex,
+            autoResumeBroken: http.auto_resume_broken,
+            dynamicChunking: http.dynamic_chunking,
+          },
+        };
+      }
     } catch {
-      return null;
+      // Fall through to Express /api/settings
     }
+
+    try {
+      const res = await fetch('/api/settings');
+      if (res.ok) {
+        const data = await res.json();
+        return data.settings;
+      }
+    } catch {
+      // Fall through to localStorage
+    }
+
+    try {
+      const cached = localStorage.getItem('flowdown_persisted_settings');
+      if (cached) return JSON.parse(cached);
+    } catch {
+      // ignore
+    }
+    return null;
   },
 
-  // 2. Persist settings to backend JSON storage
+  // 2. Persist settings to Rust daemon RPC (flowdown.json), Express server, and localStorage
   async saveSettings(payload: {
     httpSettings?: Partial<HttpSettings>;
     bandwidthLimits?: Partial<BandwidthLimits>;
     libqrbitConfig?: Partial<LibqrbitConfig>;
     systemSettings?: Partial<SystemSettings>;
   }): Promise<boolean> {
+    let saved = false;
+
+    try {
+      const existingRaw = localStorage.getItem('flowdown_persisted_settings');
+      const existing = existingRaw ? JSON.parse(existingRaw) : {};
+      const merged = {
+        httpSettings: { ...(existing.httpSettings || {}), ...(payload.httpSettings || {}) },
+        bandwidthLimits: { ...(existing.bandwidthLimits || {}), ...(payload.bandwidthLimits || {}) },
+        libqrbitConfig: { ...(existing.libqrbitConfig || {}), ...(payload.libqrbitConfig || {}) },
+        systemSettings: { ...(existing.systemSettings || {}), ...(payload.systemSettings || {}) },
+      };
+      localStorage.setItem('flowdown_persisted_settings', JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
+
+    try {
+      const current = (await callRpc<any>('settings.get')) || {};
+      const rpcParams: Record<string, any> = {};
+
+      if (payload.systemSettings?.downloadDirectory) {
+        rpcParams.download_directory = payload.systemSettings.downloadDirectory;
+      }
+      if (payload.libqrbitConfig) {
+        const lq = payload.libqrbitConfig;
+        rpcParams.libqrbit = {
+          ...(current.libqrbit || {}),
+          ...(lq.enabled !== undefined ? { enabled: lq.enabled } : {}),
+          ...(lq.autoDetectThrottling !== undefined ? { auto_detect_throttling: lq.autoDetectThrottling } : {}),
+          ...(lq.aggressivePacketMorph !== undefined ? { aggressive_packet_morph: lq.aggressivePacketMorph } : {}),
+          ...(lq.multiPathFragmentation !== undefined ? { multi_path_fragmentation: lq.multiPathFragmentation } : {}),
+          ...(lq.decoyEchoTunnel !== undefined ? { decoy_echo_tunnel: lq.decoyEchoTunnel } : {}),
+          ...(lq.portHopping !== undefined ? { port_hopping: lq.portHopping } : {}),
+          ...(lq.randomPortOnStartup !== undefined ? { random_port_on_startup: lq.randomPortOnStartup } : {}),
+          ...(lq.currentStealthPort !== undefined ? { current_stealth_port: lq.currentStealthPort } : {}),
+          ...(lq.dpiEvasionProfile !== undefined ? { dpi_evasion_profile: lq.dpiEvasionProfile } : {}),
+          ...(lq.fecOverheadRatio !== undefined ? { fec_overhead_ratio: lq.fecOverheadRatio } : {}),
+          ...(lq.packetPaddingJitterMs !== undefined ? { packet_padding_jitter_ms: lq.packetPaddingJitterMs } : {}),
+        };
+      }
+      if (payload.bandwidthLimits) {
+        const bw = payload.bandwidthLimits;
+        rpcParams.bandwidth = {
+          ...(current.bandwidth || {}),
+          ...(bw.globalDownloadLimit !== undefined ? { global_download_limit_kbps: bw.globalDownloadLimit } : {}),
+          ...(bw.globalUploadLimit !== undefined ? { global_upload_limit_kbps: bw.globalUploadLimit } : {}),
+          ...(bw.altSpeedActive !== undefined ? { alt_speed_active: bw.altSpeedActive } : {}),
+          ...(bw.altDownloadLimit !== undefined ? { alt_download_limit_kbps: bw.altDownloadLimit } : {}),
+          ...(bw.altUploadLimit !== undefined ? { alt_upload_limit_kbps: bw.altUploadLimit } : {}),
+          ...(bw.dhtEnabled !== undefined ? { dht_enabled: bw.dhtEnabled } : {}),
+          ...(bw.pexEnabled !== undefined ? { pex_enabled: bw.pexEnabled } : {}),
+          ...(bw.lsdEnabled !== undefined ? { lsd_enabled: bw.lsdEnabled } : {}),
+          ...(bw.utpEnabled !== undefined ? { utp_enabled: bw.utpEnabled } : {}),
+          ...(bw.maxTotalConnections !== undefined ? { max_total_connections: bw.maxTotalConnections } : {}),
+          ...(bw.maxConnectionsPerTorrent !== undefined ? { max_connections_per_torrent: bw.maxConnectionsPerTorrent } : {}),
+          ...(bw.halfOpenConnections !== undefined ? { half_open_connections: bw.halfOpenConnections } : {}),
+          ...(bw.uploadSlotsPerTorrent !== undefined ? { upload_slots_per_torrent: bw.uploadSlotsPerTorrent } : {}),
+          ...(bw.socks5Proxy !== undefined ? { socks5_proxy: bw.socks5Proxy } : {}),
+        };
+      }
+      if (payload.httpSettings) {
+        const h = payload.httpSettings;
+        rpcParams.http = {
+          ...(current.http || {}),
+          ...(h.defaultSegments !== undefined ? { default_segments: h.defaultSegments } : {}),
+          ...(h.maxConcurrentFiles !== undefined ? { max_concurrent_files: h.maxConcurrentFiles } : {}),
+          ...(h.bufferSize !== undefined ? { buffer_size: h.bufferSize } : {}),
+          ...(h.timeoutSeconds !== undefined ? { timeout_seconds: h.timeoutSeconds } : {}),
+          ...(h.maxRetries !== undefined ? { max_retries: h.maxRetries } : {}),
+          ...(h.userAgent !== undefined ? { user_agent: h.userAgent } : {}),
+          ...(h.customUserAgent !== undefined ? { custom_user_agent: h.customUserAgent } : {}),
+          ...(h.refererMode !== undefined ? { referer_mode: h.refererMode } : {}),
+          ...(h.customReferer !== undefined ? { custom_referer: h.customReferer } : {}),
+          ...(h.dohResolver !== undefined ? { doh_resolver: h.dohResolver } : {}),
+          ...(h.tcpWindowScaling !== undefined ? { tcp_window_scaling: h.tcpWindowScaling } : {}),
+          ...(h.keepAlive !== undefined ? { keep_alive: h.keepAlive } : {}),
+          ...(h.http2Multiplex !== undefined ? { http2_multiplex: h.http2Multiplex } : {}),
+          ...(h.autoResumeBroken !== undefined ? { auto_resume_broken: h.autoResumeBroken } : {}),
+          ...(h.dynamicChunking !== undefined ? { dynamic_chunking: h.dynamicChunking } : {}),
+        };
+      }
+      if (payload.systemSettings) {
+        const s = payload.systemSettings;
+        rpcParams.system = {
+          ...(current.system || {}),
+          ...(s.viewMode !== undefined ? { theme_mode: s.viewMode } : {}),
+          ...(s.autoSubfolders !== undefined ? { auto_subfolders: s.autoSubfolders } : {}),
+          ...(s.associateTorrents !== undefined ? { associate_torrents: s.associateTorrents } : {}),
+          ...(s.associateMagnets !== undefined ? { associate_magnets: s.associateMagnets } : {}),
+          ...(s.startOnBoot !== undefined ? { start_on_boot: s.startOnBoot } : {}),
+          ...(s.minimizeToTray !== undefined ? { minimize_to_tray: s.minimizeToTray } : {}),
+          ...(s.autoCheckUpdates !== undefined ? { auto_check_updates: s.autoCheckUpdates } : {}),
+        };
+      }
+
+      const rpcRes = await callRpc<{ success?: boolean }>('settings.update', rpcParams);
+      if (rpcRes?.success) saved = true;
+    } catch {
+      // Fall through to Express /api/settings
+    }
+
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      return res.ok;
+      if (res.ok) saved = true;
     } catch {
-      return false;
+      // Ignore if running without Express bridge
     }
+    return saved;
   },
 
   // 3. Inspect filesystem and query drive space
@@ -292,7 +473,7 @@ export const apiClient = {
 
   // 6. Check official software updates on-demand against GitHub Releases
   async checkForUpdates(): Promise<UpdateCheckResponse | null> {
-    const currentVersion = '2.1.1';
+    const currentVersion = '2.1.2';
     try {
       const resp = await fetch('https://api.github.com/repos/Z-Sofware-Labs/FlowDown/releases/latest', {
         headers: {
@@ -649,7 +830,7 @@ export const apiClient = {
     return {
       daemon: res.daemon || 'node-preview',
       app: res.app || 'FlowDown',
-      version: res.version || '2.1.1',
+      version: res.version || '2.1.2',
       rustConnected: res.daemon === 'flowdownd',
     };
   },
@@ -826,5 +1007,14 @@ export const apiClient = {
       segments_count: segmentsCount,
       id: id || undefined,
     });
+  },
+
+  async getTransferTelemetryRpc(id: string) {
+    return callRpc<{
+      peers?: PeerInfo[];
+      trackers?: TrackerInfo[];
+      livePeers?: number;
+      seenPeers?: number;
+    }>('torrents.telemetry', { id });
   },
 };
