@@ -140,7 +140,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.1.2".to_string()
+    "2.1.3".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -584,6 +584,71 @@ async fn call_daemon_rpc(
         .unwrap_or(serde_json::Value::Null))
 }
 
+#[cfg(target_os = "windows")]
+fn win_shell_execute_open(target: &Path, is_dir: bool) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::process::CommandExt;
+
+    let canonical = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
+    let clean = canonical
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .replace('/', "\\");
+
+    if is_dir {
+        let mut cmd = std::process::Command::new("explorer.exe");
+        cmd.arg(&clean);
+        cmd.creation_flags(0x08000000);
+        cmd.spawn().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(
+            hwnd: *mut std::ffi::c_void,
+            lp_operation: *const u16,
+            lp_file: *const u16,
+            lp_parameters: *const u16,
+            lp_directory: *const u16,
+            n_show_cmd: i32,
+        ) -> isize;
+    }
+
+    let op: Vec<u16> = std::ffi::OsStr::new("open")
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let file: Vec<u16> = std::ffi::OsStr::new(&clean)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let parent_str = Path::new(&clean)
+        .parent()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let dir: Vec<u16> = std::ffi::OsStr::new(&parent_str)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+
+    let res = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            if parent_str.is_empty() { std::ptr::null() } else { dir.as_ptr() },
+            1, // SW_SHOWNORMAL
+        )
+    };
+    if res > 32 {
+        Ok(())
+    } else {
+        Err(format!("ShellExecuteW failed with code {}", res))
+    }
+}
+
 #[tauri::command]
 fn open_item(path: String) -> Result<bool, String> {
     let p = Path::new(&path);
@@ -592,20 +657,7 @@ fn open_item(path: String) -> Result<bool, String> {
     }
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
-        if p.is_file() {
-            let win_path = path.replace('/', "\\");
-            let mut cmd = std::process::Command::new("cmd");
-            cmd.args(["/c", "start", "", &win_path]);
-            cmd.creation_flags(0x08000000);
-            let _ = cmd.spawn().map_err(|e| e.to_string())?;
-        } else {
-            let target_dir = path.replace('/', "\\");
-            let mut cmd = std::process::Command::new("explorer");
-            cmd.arg(&target_dir);
-            cmd.creation_flags(0x08000000);
-            let _ = cmd.spawn().map_err(|e| e.to_string())?;
-        }
+        win_shell_execute_open(p, p.is_dir())?;
         Ok(true)
     }
     #[cfg(target_os = "macos")]
@@ -639,7 +691,7 @@ async fn download_and_launch_update(
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.1.2")
+        .user_agent("FlowDown-Updater/2.1.3")
         .build()
         .map_err(|e| e.to_string())?;
 

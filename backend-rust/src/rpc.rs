@@ -96,7 +96,7 @@ impl RpcDispatcher {
             "core.getVersion" => Ok(json!({
                 "daemon": "flowdownd",
                 "app": "FlowDown",
-                "version": "2.1.2",
+                "version": "2.1.3",
                 "protocol": "jsonrpc-2.0",
                 "os": std::env::consts::OS,
                 "arch": std::env::consts::ARCH
@@ -1086,8 +1086,8 @@ impl RpcDispatcher {
             "system.updates.check" => Ok(json!({
                 "success": true,
                 "app": "FlowDown",
-                "currentVersion": "2.1.2",
-                "latestVersion": "2.1.2",
+                "currentVersion": "2.1.3",
+                "latestVersion": "2.1.3",
                 "channel": "stable",
                 "isUpToDate": true,
                 "releaseDate": "2026-11-19",
@@ -1282,6 +1282,7 @@ fn inspect_filesystem(target: &Path) -> Value {
 fn open_native_item(path: &Path) -> Value {
     let exists = path.exists();
     let is_dir = path.is_dir();
+    #[cfg(not(target_os = "windows"))]
     let os = std::env::consts::OS;
 
     if !exists {
@@ -1296,26 +1297,69 @@ fn open_native_item(path: &Path) -> Value {
 
     let launched = if !is_dir {
         // Open file directly with default application
-        if os == "windows" {
-            #[cfg(target_os = "windows")]
-            use std::os::windows::process::CommandExt;
-            let win_path = path.to_string_lossy().replace('/', "\\");
-            let mut cmd = std::process::Command::new("cmd");
-            cmd.args(["/c", "start", "", &win_path]);
-            #[cfg(target_os = "windows")]
-            cmd.creation_flags(0x08000000);
-            cmd.spawn().is_ok()
-        } else if os == "macos" {
-            let mut cmd = std::process::Command::new("open");
-            cmd.arg(path);
-            cmd.spawn().is_ok()
-        } else {
-            let mut cmd = std::process::Command::new("xdg-open");
-            cmd.arg(path);
-            cmd.spawn().is_ok()
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::ffi::OsStrExt;
+            let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+            let clean = canonical
+                .to_string_lossy()
+                .trim_start_matches(r"\\?\")
+                .replace('/', "\\");
+
+            #[link(name = "shell32")]
+            extern "system" {
+                fn ShellExecuteW(
+                    hwnd: *mut std::ffi::c_void,
+                    lp_operation: *const u16,
+                    lp_file: *const u16,
+                    lp_parameters: *const u16,
+                    lp_directory: *const u16,
+                    n_show_cmd: i32,
+                ) -> isize;
+            }
+            let op: Vec<u16> = std::ffi::OsStr::new("open")
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let file: Vec<u16> = std::ffi::OsStr::new(&clean)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let parent_str = Path::new(&clean)
+                .parent()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let dir: Vec<u16> = std::ffi::OsStr::new(&parent_str)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+
+            let res = unsafe {
+                ShellExecuteW(
+                    std::ptr::null_mut(),
+                    op.as_ptr(),
+                    file.as_ptr(),
+                    std::ptr::null(),
+                    if parent_str.is_empty() { std::ptr::null() } else { dir.as_ptr() },
+                    1,
+                )
+            };
+            res > 32
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            if os == "macos" {
+                let mut cmd = std::process::Command::new("open");
+                cmd.arg(path);
+                cmd.spawn().is_ok()
+            } else {
+                let mut cmd = std::process::Command::new("xdg-open");
+                cmd.arg(path);
+                cmd.spawn().is_ok()
+            }
         }
     } else {
-        // Directory
+        // Directory: always open directly in the OS file manager
         return open_native_folder(path, "");
     };
 
@@ -1368,7 +1412,11 @@ fn open_native_folder(dir: &Path, file_name: &str) -> Value {
                 cmd.arg(format!("/select,{}", win_path));
             }
         } else {
-            let win_dir = resolved.to_string_lossy().replace('/', "\\");
+            let canonical = resolved.canonicalize().unwrap_or_else(|_| resolved.clone());
+            let win_dir = canonical
+                .to_string_lossy()
+                .trim_start_matches(r"\\?\")
+                .replace('/', "\\");
             cmd.arg(win_dir);
         }
         launched = cmd.spawn().is_ok();

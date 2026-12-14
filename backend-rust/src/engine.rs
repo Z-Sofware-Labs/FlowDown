@@ -133,7 +133,7 @@ impl DaemonEngine {
             session_downloaded: Arc::new(AtomicU64::new(0)),
             session_uploaded: Arc::new(AtomicU64::new(0)),
             libqrbit,
-            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.2 (RustCore)")),
+            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.3 (RustCore)")),
             http_controls: Arc::new(RwLock::new(HashMap::new())),
             swarm_controls: Arc::new(RwLock::new(HashMap::new())),
             rqbit_session: Arc::new(tokio::sync::RwLock::new(None)),
@@ -884,12 +884,17 @@ impl DaemonEngine {
         };
 
         self.rqbit_ids.write().await.insert(id.clone(), torrent_id);
-        self.spawn_rqbit_stats_worker(id, torrent).await;
+        self.spawn_rqbit_stats_worker(id, session, torrent).await;
 
         Ok(torrent_id)
     }
 
-    async fn spawn_rqbit_stats_worker(&self, id: String, torrent: Arc<librqbit::ManagedTorrent>) {
+    async fn spawn_rqbit_stats_worker(
+        &self,
+        id: String,
+        session: Arc<librqbit::Session>,
+        torrent: Arc<librqbit::ManagedTorrent>,
+    ) {
         let (stop_tx, mut stop_rx) = watch::channel(false);
         let dummy_tracker = LiveSwarmTracker::new(0, 0, false, Vec::new());
         self.swarm_controls.write().await.insert(
@@ -1060,9 +1065,15 @@ impl DaemonEngine {
 
                             if stats.finished {
                                 t.progress = 100.0;
-                                t.status = "seeding".to_string();
-                                t.eta = "Seeding".to_string();
-                                t.status_note = "Completed (Seeding)".to_string();
+                                t.download_speed = 0;
+                                t.upload_speed = 0;
+                                t.status = "completed".to_string();
+                                t.eta = "Done".to_string();
+                                t.status_note = "Completed".to_string();
+                                drop(map);
+                                // Pause the finished torrent in librqbit so all open read+write File handles
+                                // are immediately released (prevents Windows ERROR_SHARING_VIOLATION on .exe/.msi installers).
+                                let _ = session.pause(&torrent).await;
                                 break;
                             } else if let Some(ref err) = stats.error {
                                 t.status = "error".to_string();
@@ -1372,7 +1383,7 @@ impl DaemonEngine {
                 if let Ok(session) = self.get_rqbit_session().await {
                     if let Some(torrent) = session.get(torrent_id.into()) {
                         let _ = session.unpause(&torrent).await;
-                        self.spawn_rqbit_stats_worker(id.to_string(), torrent).await;
+                        self.spawn_rqbit_stats_worker(id.to_string(), session.clone(), torrent).await;
                         resumed = true;
                     }
                 }

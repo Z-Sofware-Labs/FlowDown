@@ -256,25 +256,35 @@ export default function App() {
       const endsWithName = normalizedSave.toLowerCase().endsWith(tor.name.toLowerCase());
       const nestedDir = endsWithName ? normalizedSave : `${normalizedSave}${sep}${tor.name}`;
 
-      const opened = await apiClient.openItem(nestedDir);
+      let opened = await apiClient.openItem(nestedDir);
+      let resolvedDir = nestedDir;
+      if (!opened && nestedDir !== normalizedSave) {
+        // librqbit may have already updated tor.savePath to the sanitized subfolder
+        opened = await apiClient.openItem(normalizedSave);
+        resolvedDir = normalizedSave;
+      }
       if (!opened) {
         showToast('File Missing or Deleted', `Cannot open directory "${tor.name}". It is not found on disk.`);
         torrentEngine.addLog('TORRENT', `Attempted to open missing directory "${nestedDir}".`);
       } else {
-        torrentEngine.addLog('INFO', `Opened directory "${nestedDir}" [OS File Manager].`);
+        torrentEngine.addLog('INFO', `Opened directory "${resolvedDir}" [OS File Manager].`);
         showToast('Opened Directory', `${tor.name}`);
       }
     } else {
-      // Single file download: open file directly with default OS application
+      // Single file or directory torrent without file metadata yet
       const singleFileName = tor.files && tor.files.length === 1 ? tor.files[0].path : tor.name;
-      const targetFilePath = `${normalizedSave}${sep}${singleFileName}`;
+      const endsWithName = normalizedSave.toLowerCase().endsWith(singleFileName.toLowerCase());
+      const targetPath = endsWithName ? normalizedSave : `${normalizedSave}${sep}${singleFileName}`;
 
-      const opened = await apiClient.openItem(targetFilePath);
+      let opened = await apiClient.openItem(targetPath);
+      if (!opened && targetPath !== normalizedSave && normalizedSave.toLowerCase() !== normalize(defaultDownloadDir).toLowerCase()) {
+        opened = await apiClient.openItem(normalizedSave);
+      }
       if (!opened) {
-        showToast('File Missing or Deleted', `Cannot open file "${singleFileName}". It is not found on disk.`);
-        torrentEngine.addLog('TORRENT', `Attempted to open missing file "${targetFilePath}".`);
+        showToast('File Missing or Deleted', `Cannot open "${singleFileName}". It is not found on disk.`);
+        torrentEngine.addLog('TORRENT', `Attempted to open missing item "${targetPath}".`);
       } else {
-        torrentEngine.addLog('INFO', `Opened file "${singleFileName}" [Default App].`);
+        torrentEngine.addLog('INFO', `Opened "${singleFileName}" [Native OS].`);
         showToast('Opened Download', `${singleFileName}`);
       }
     }
