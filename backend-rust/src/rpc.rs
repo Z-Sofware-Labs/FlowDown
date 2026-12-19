@@ -96,7 +96,7 @@ impl RpcDispatcher {
             "core.getVersion" => Ok(json!({
                 "daemon": "flowdownd",
                 "app": "FlowDown",
-                "version": "2.1.3",
+                "version": "2.1.4",
                 "protocol": "jsonrpc-2.0",
                 "os": std::env::consts::OS,
                 "arch": std::env::consts::ARCH
@@ -1086,8 +1086,8 @@ impl RpcDispatcher {
             "system.updates.check" => Ok(json!({
                 "success": true,
                 "app": "FlowDown",
-                "currentVersion": "2.1.3",
-                "latestVersion": "2.1.3",
+                "currentVersion": "2.1.4",
+                "latestVersion": "2.1.4",
                 "channel": "stable",
                 "isUpToDate": true,
                 "releaseDate": "2026-11-19",
@@ -1406,18 +1406,32 @@ fn open_native_folder(dir: &Path, file_name: &str) -> Value {
     if os == "windows" {
         file_manager = "explorer.exe";
         let mut cmd = std::process::Command::new("explorer.exe");
-        if file_exists {
-            if let Some(ref f) = target_file {
-                let win_path = f.to_string_lossy().replace('/', "\\");
-                cmd.arg(format!("/select,{}", win_path));
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+            if file_exists {
+                if let Some(ref f) = target_file {
+                    let canonical = f.canonicalize().unwrap_or_else(|_| f.clone());
+                    let win_path = canonical
+                        .to_string_lossy()
+                        .trim_start_matches(r"\\?\")
+                        .replace('/', "\\");
+                    cmd.raw_arg(format!("/select,\"{}\"", win_path));
+                }
+            } else {
+                let canonical = resolved.canonicalize().unwrap_or_else(|_| resolved.clone());
+                let win_dir = canonical
+                    .to_string_lossy()
+                    .trim_start_matches(r"\\?\")
+                    .replace('/', "\\");
+                cmd.arg(win_dir);
             }
-        } else {
-            let canonical = resolved.canonicalize().unwrap_or_else(|_| resolved.clone());
-            let win_dir = canonical
-                .to_string_lossy()
-                .trim_start_matches(r"\\?\")
-                .replace('/', "\\");
-            cmd.arg(win_dir);
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = (&target_file, file_exists);
+            cmd.arg(&resolved);
         }
         launched = cmd.spawn().is_ok();
     } else if os == "macos" {

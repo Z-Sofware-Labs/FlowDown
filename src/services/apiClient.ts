@@ -399,6 +399,14 @@ export const apiClient = {
 
   // 4b. Launch native OS file manager at transfer destination directory
   async openDestinationFolder(dirPath: string, fileName?: string): Promise<OpenFolderResponse | null> {
+    const rpcRes = await callRpc<OpenFolderResponse>('system.fs.openFolder', {
+      path: dirPath,
+      fileName: fileName || '',
+    });
+    if (rpcRes?.launchedNative || rpcRes?.success) {
+      return rpcRes;
+    }
+
     try {
       const res = await fetch('/api/system/fs/open-folder', {
         method: 'POST',
@@ -473,7 +481,7 @@ export const apiClient = {
 
   // 6. Check official software updates on-demand against GitHub Releases
   async checkForUpdates(): Promise<UpdateCheckResponse | null> {
-    const currentVersion = '2.1.3';
+    const currentVersion = '2.1.4';
     try {
       const resp = await fetch('https://api.github.com/repos/Z-Sofware-Labs/FlowDown/releases/latest', {
         headers: {
@@ -830,7 +838,7 @@ export const apiClient = {
     return {
       daemon: res.daemon || 'node-preview',
       app: res.app || 'FlowDown',
-      version: res.version || '2.1.3',
+      version: res.version || '2.1.4',
       rustConnected: res.daemon === 'flowdownd',
     };
   },

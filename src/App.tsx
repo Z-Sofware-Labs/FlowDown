@@ -300,7 +300,9 @@ export default function App() {
       return;
     }
 
-    const openRes = await apiClient.openDestinationFolder(tor.savePath, tor.name);
+    const targetFileName =
+      tor.files && tor.files.length === 1 ? tor.files[0].path : tor.name;
+    const openRes = await apiClient.openDestinationFolder(tor.savePath, targetFileName);
     let openedViaBrowser = false;
 
     if (!openRes?.launchedNative) {

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::{watch, RwLock};
@@ -133,7 +133,7 @@ impl DaemonEngine {
             session_downloaded: Arc::new(AtomicU64::new(0)),
             session_uploaded: Arc::new(AtomicU64::new(0)),
             libqrbit,
-            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.3 (RustCore)")),
+            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.4 (RustCore)")),
             http_controls: Arc::new(RwLock::new(HashMap::new())),
             swarm_controls: Arc::new(RwLock::new(HashMap::new())),
             rqbit_session: Arc::new(tokio::sync::RwLock::new(None)),
@@ -1032,8 +1032,18 @@ impl DaemonEngine {
                                     }
                                 }
                                 if let Some(n) = meta.info.name() {
-                                    if !n.is_empty() && (t.name.is_empty() || t.name.starts_with("Swarm_") || t.name == "YTS.Torrent" || t.name.starts_with("Torrent_")) {
-                                        t.name = n.to_string();
+                                    let real_name = n.to_string();
+                                    let is_single_file = t.files.len() == 1;
+                                    let real_has_ext = has_known_file_extension(Path::new(&real_name));
+                                    let cur_has_ext = has_known_file_extension(Path::new(&t.name));
+                                    if !real_name.is_empty()
+                                        && (t.name.is_empty()
+                                            || t.name.starts_with("Swarm_")
+                                            || t.name == "YTS.Torrent"
+                                            || t.name.starts_with("Torrent_")
+                                            || (is_single_file && real_has_ext && !cur_has_ext))
+                                    {
+                                        t.name = real_name;
                                     }
                                 }
                                 Ok::<(), ()>(())
@@ -1070,10 +1080,36 @@ impl DaemonEngine {
                                 t.status = "completed".to_string();
                                 t.eta = "Done".to_string();
                                 t.status_note = "Completed".to_string();
+                                let single_file_candidate = if t.files.len() <= 1 {
+                                    let fname = t
+                                        .files
+                                        .first()
+                                        .map(|f| f.path.clone())
+                                        .filter(|p| !p.is_empty())
+                                        .unwrap_or_else(|| t.name.clone());
+                                    Some(t.save_path.join(fname))
+                                } else {
+                                    None
+                                };
                                 drop(map);
                                 // Pause the finished torrent in librqbit so all open read+write File handles
                                 // are immediately released (prevents Windows ERROR_SHARING_VIOLATION on .exe/.msi installers).
                                 let _ = session.pause(&torrent).await;
+
+                                // If single-file torrent lacks a recognizable file extension, detect via magic bytes
+                                if let Some(candidate_path) = single_file_candidate {
+                                    if let Some(new_path) = detect_and_append_missing_extension(&candidate_path) {
+                                        if let Some(new_name) = new_path.file_name().and_then(|s| s.to_str()) {
+                                            let mut m2 = transfers_map.write().await;
+                                            if let Some(t2) = m2.get_mut(&tid) {
+                                                t2.name = new_name.to_string();
+                                                if let Some(first) = t2.files.first_mut() {
+                                                    first.path = new_name.to_string();
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 break;
                             } else if let Some(ref err) = stats.error {
                                 t.status = "error".to_string();
@@ -2241,4 +2277,98 @@ fn format_eta(secs: u64) -> String {
     } else {
         format!("{}h {}m", secs / 3600, (secs % 3600) / 60)
     }
+}
+
+fn has_known_file_extension(path: &Path) -> bool {
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    let lower = ext.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "exe" | "msi" | "msix" | "bat" | "cmd" | "ps1" | "dmg" | "pkg" | "appimage" | "deb" | "rpm"
+            | "zip" | "rar" | "7z" | "tar" | "gz" | "xz" | "bz2" | "zst" | "iso" | "img"
+            | "mp4" | "mkv" | "avi" | "mov" | "wmv" | "webm" | "flv" | "m4v" | "ts"
+            | "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "opus"
+            | "pdf" | "epub" | "mobi" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "csv" | "json" | "xml"
+            | "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "ico" | "psd"
+            | "apk" | "ipa" | "bin" | "dll" | "so" | "dylib" | "torrent"
+    )
+}
+
+/// Inspects magic bytes of a completed single-file download that lacks a recognized file extension
+/// and renames it with the detected extension so the OS knows which application opens it.
+fn detect_and_append_missing_extension(path: &Path) -> Option<PathBuf> {
+    if !path.is_file() || has_known_file_extension(path) {
+        return None;
+    }
+
+    let mut file = File::open(path).ok()?;
+    let mut header = [0u8; 64];
+    let n = file.read(&mut header).ok()?;
+    if n < 4 {
+        return None;
+    }
+
+    let detected_ext: Option<&'static str> = if header.starts_with(b"MZ") {
+        Some("exe")
+    } else if n >= 8 && header[..8] == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
+        Some("msi")
+    } else if header.starts_with(b"PK\x03\x04") {
+        Some("zip")
+    } else if n >= 6 && header.starts_with(b"Rar!\x1A\x07") {
+        Some("rar")
+    } else if n >= 6 && header[..6] == [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C] {
+        Some("7z")
+    } else if header[..3] == [0x1F, 0x8B, 0x08] {
+        Some("gz")
+    } else if n >= 6 && header[..6] == [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00] {
+        Some("xz")
+    } else if header[..4] == [0x1A, 0x45, 0xDF, 0xA3] {
+        Some("mkv")
+    } else if n >= 12 && &header[4..8] == b"ftyp" {
+        Some("mp4")
+    } else if n >= 12 && &header[0..4] == b"RIFF" && &header[8..12] == b"AVI " {
+        Some("avi")
+    } else if n >= 5 && header.starts_with(b"%PDF-") {
+        Some("pdf")
+    } else if n >= 8 && header[..8] == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] {
+        Some("png")
+    } else if header[..3] == [0xFF, 0xD8, 0xFF] {
+        Some("jpg")
+    } else if header.starts_with(b"fLaC") {
+        Some("flac")
+    } else if header.starts_with(b"ID3") || (header[0] == 0xFF && (header[1] & 0xE0) == 0xE0) {
+        Some("mp3")
+    } else {
+        // Check ISO-9660 primary volume descriptor ("CD001" at offset 0x8001)
+        let mut iso_sig = [0u8; 5];
+        if file.seek(SeekFrom::Start(0x8001)).is_ok()
+            && file.read_exact(&mut iso_sig).is_ok()
+            && &iso_sig == b"CD001"
+        {
+            Some("iso")
+        } else {
+            None
+        }
+    };
+
+    let ext = detected_ext?;
+    let mut new_os = path.as_os_str().to_os_string();
+    new_os.push(".");
+    new_os.push(ext);
+    let new_path = PathBuf::from(new_os);
+
+    if new_path.exists() {
+        return None;
+    }
+
+    drop(file);
+    std::fs::rename(path, &new_path).ok()?;
+    info!(
+        "[Engine] Auto-detected missing extension (.{}) for '{}'",
+        ext,
+        new_path.display()
+    );
+    Some(new_path)
 }
