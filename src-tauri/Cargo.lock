@@ -1364,7 +1364,7 @@ dependencies = [
 
 [[package]]
 name = "flowdown"
-version = "2.1.5"
+version = "2.1.6"
 dependencies = [
  "chrono",
  "directories 5.0.1",

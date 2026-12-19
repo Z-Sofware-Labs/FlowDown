@@ -13,7 +13,7 @@ type UpdateState = 'checking' | 'up-to-date' | 'downloading' | 'elevating' | 'er
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osStyle = 'windows' }) => {
   const [state, setState] = useState<UpdateState>('checking');
-  const [currentVersion, setCurrentVersion] = useState('2.1.5');
+  const [currentVersion, setCurrentVersion] = useState('2.1.6');
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<{ downloaded: number; total: number; percentage: number }>({
     downloaded: 0,
@@ -21,22 +21,31 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
     percentage: 0,
   });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const activeCheckRef = useRef(false);
+  const cancelledRef = useRef(false);
+
+  const handleCancelAndClose = useCallback(() => {
+    cancelledRef.current = true;
+    void apiClient.cancelUpdateDownload();
+    onClose();
+  }, [onClose]);
 
   const startUpdateFlow = useCallback(async () => {
+    cancelledRef.current = false;
     setState('checking');
     setErrorMessage(null);
     setDownloadProgress({ downloaded: 0, total: 0, percentage: 0 });
 
     try {
       const res: UpdateCheckResponse | null = await apiClient.checkForUpdates();
+      if (cancelledRef.current) return;
+
       if (!res) {
         setState('error');
         setErrorMessage('Unable to reach update server. Please check your internet connection.');
         return;
       }
 
-      setCurrentVersion(res.currentVersion || '2.1.5');
+      setCurrentVersion(res.currentVersion || '2.1.6');
 
       if (!res.hasUpdate) {
         setState('up-to-date');
@@ -58,18 +67,22 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
         return;
       }
 
+      if (cancelledRef.current) return;
       setState('downloading');
 
       // Listen for download progress and execute installer with elevation
       await apiClient.downloadAndApplyUpdate(targetAsset.downloadUrl, targetAsset.name, (p) => {
+        if (cancelledRef.current) return;
         setDownloadProgress(p);
         if (p.percentage >= 100) {
           setState('elevating');
         }
       });
 
+      if (cancelledRef.current) return;
       setState('elevating');
     } catch (err: any) {
+      if (cancelledRef.current) return;
       console.error('[UpdateModal] Error in automated update flow:', err);
       setState('error');
       setErrorMessage(
@@ -80,12 +93,24 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
 
   useEffect(() => {
     if (isOpen) {
-      activeCheckRef.current = true;
+      cancelledRef.current = false;
       startUpdateFlow();
     } else {
-      activeCheckRef.current = false;
+      cancelledRef.current = true;
+      void apiClient.cancelUpdateDownload();
     }
   }, [isOpen, startUpdateFlow]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCancelAndClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, handleCancelAndClose]);
 
   if (!isOpen) return null;
 
@@ -98,8 +123,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
     <div
       className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 select-none"
       onClick={(e) => {
-        if (e.target === e.currentTarget && state !== 'downloading' && state !== 'elevating') {
-          onClose();
+        if (e.target === e.currentTarget) {
+          handleCancelAndClose();
         }
       }}
     >
@@ -111,11 +136,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
       >
         <SubwindowHeader
           title="Software Update"
-          onClose={() => {
-            if (state !== 'downloading' && state !== 'elevating') {
-              onClose();
-            }
-          }}
+          onClose={handleCancelAndClose}
           osStyle={osStyle}
         />
 
@@ -248,10 +269,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
               </>
             )}
 
-            {state === 'checking' && (
+            {(state === 'checking' || state === 'downloading' || state === 'elevating') && (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleCancelAndClose}
                 className="px-3.5 py-1.5 rounded-md bg-[var(--os-bg-control)] hover:bg-[var(--os-bg-hover)] border border-[var(--os-border)] text-[var(--os-text)] text-xs font-medium transition-colors"
               >
                 Cancel

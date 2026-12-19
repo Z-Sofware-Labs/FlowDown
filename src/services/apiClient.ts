@@ -481,7 +481,7 @@ export const apiClient = {
 
   // 6. Check official software updates on-demand against GitHub Releases
   async checkForUpdates(): Promise<UpdateCheckResponse | null> {
-    const currentVersion = '2.1.5';
+    const currentVersion = '2.1.6';
     try {
       const resp = await fetch('https://api.github.com/repos/Z-Sofware-Labs/FlowDown/releases/latest', {
         headers: {
@@ -578,6 +578,19 @@ export const apiClient = {
     // Web fallback
     window.open(downloadUrl, '_blank');
     return true;
+  },
+
+  // 6c. Cancel an in-progress update download
+  async cancelUpdateDownload(): Promise<void> {
+    try {
+      const winAny = typeof window !== 'undefined' ? (window as any) : null;
+      if (winAny && ('__TAURI_INTERNALS__' in winAny || '__TAURI__' in winAny)) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke<boolean>('cancel_update_download');
+      }
+    } catch {
+      // Ignore cancellation errors if no download is active
+    }
   },
 
   // 7. Probe remote HTTP URL for byte ranges and direct speed potential
@@ -838,7 +851,7 @@ export const apiClient = {
     return {
       daemon: res.daemon || 'node-preview',
       app: res.app || 'FlowDown',
-      version: res.version || '2.1.5',
+      version: res.version || '2.1.6',
       rustConnected: res.daemon === 'flowdownd',
     };
   },

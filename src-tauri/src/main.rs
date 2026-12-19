@@ -140,7 +140,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.1.5".to_string()
+    "2.1.6".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -698,6 +698,20 @@ fn open_item(path: String) -> Result<bool, String> {
     }
 }
 
+static UPDATE_CANCELLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static UPDATE_CANCEL_NOTIFY: std::sync::OnceLock<tokio::sync::Notify> = std::sync::OnceLock::new();
+
+fn update_cancel_notify() -> &'static tokio::sync::Notify {
+    UPDATE_CANCEL_NOTIFY.get_or_init(tokio::sync::Notify::new)
+}
+
+#[tauri::command]
+fn cancel_update_download() -> bool {
+    UPDATE_CANCELLED.store(true, std::sync::atomic::Ordering::SeqCst);
+    update_cancel_notify().notify_waiters();
+    true
+}
+
 #[tauri::command]
 async fn download_and_launch_update(
     app: tauri::AppHandle,
@@ -705,21 +719,37 @@ async fn download_and_launch_update(
     file_name: String,
 ) -> Result<bool, String> {
     use futures_util::StreamExt;
+    use std::sync::atomic::Ordering;
     use tokio::io::AsyncWriteExt;
+
+    UPDATE_CANCELLED.store(false, Ordering::SeqCst);
+    let cancel_notify = update_cancel_notify();
 
     let temp_dir = std::env::temp_dir();
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.1.5")
+        .user_agent("FlowDown-Updater/2.1.6")
         .build()
         .map_err(|e| e.to_string())?;
 
-    let resp = client
-        .get(&download_url)
-        .send()
-        .await
-        .map_err(|e| format!("Download request failed: {}", e))?;
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+        return Err("Update cancelled by user.".to_string());
+    }
+
+    let resp = tokio::select! {
+        biased;
+        _ = cancel_notify.notified() => {
+            return Err("Update cancelled by user.".to_string());
+        }
+        res = client.get(&download_url).send() => {
+            res.map_err(|e| format!("Download request failed: {}", e))?
+        }
+    };
+
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+        return Err("Update cancelled by user.".to_string());
+    }
 
     if !resp.status().is_success() {
         return Err(format!("Download failed with HTTP status {}", resp.status()));
@@ -733,7 +763,27 @@ async fn download_and_launch_update(
 
     let mut stream = resp.bytes_stream();
 
-    while let Some(chunk_res) = stream.next().await {
+    loop {
+        if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+            drop(file);
+            let _ = tokio::fs::remove_file(&target_path).await;
+            return Err("Update cancelled by user.".to_string());
+        }
+
+        let next_item = tokio::select! {
+            biased;
+            _ = cancel_notify.notified() => {
+                drop(file);
+                let _ = tokio::fs::remove_file(&target_path).await;
+                return Err("Update cancelled by user.".to_string());
+            }
+            item = stream.next() => item,
+        };
+
+        let Some(chunk_res) = next_item else {
+            break;
+        };
+
         let chunk = chunk_res.map_err(|e| format!("Download stream error: {}", e))?;
         file.write_all(&chunk)
             .await
@@ -756,52 +806,193 @@ async fn download_and_launch_update(
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
 
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) {
+        let _ = tokio::fs::remove_file(&target_path).await;
+        return Err("Update cancelled by user.".to_string());
+    }
+
     #[cfg(target_os = "windows")]
     {
-        #[link(name = "shell32")]
-        extern "system" {
-            fn ShellExecuteW(
-                hwnd: *mut std::ffi::c_void,
-                lpOperation: *const u16,
-                lpFile: *const u16,
-                lpParameters: *const u16,
-                lpDirectory: *const u16,
-                nShowCmd: i32,
-            ) -> isize;
-        }
+        use std::ffi::c_void;
+        use std::os::windows::ffi::OsStrExt;
 
-        let verb: Vec<u16> = "runas"
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-        let target_str = target_path.to_string_lossy();
-        let file_path: Vec<u16> = target_str
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-        let args: Vec<u16> = "/P /UPDATE /R"
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
+        let main_hwnd_raw: usize = app
+            .get_webview_window("main")
+            .and_then(|w| w.hwnd().ok())
+            .map(|h| h.0 as usize)
+            .unwrap_or(0);
 
-        let res = unsafe {
-            ShellExecuteW(
-                std::ptr::null_mut(),
-                verb.as_ptr(),
-                file_path.as_ptr(),
-                args.as_ptr(),
-                std::ptr::null(),
-                1, // SW_SHOWNORMAL
+        let is_all_users_install = std::env::current_exe()
+            .ok()
+            .map(|p| {
+                let lower = p.to_string_lossy().to_lowercase();
+                lower.contains(r"\program files\") || lower.contains(r"\program files (x86)\")
+            })
+            .unwrap_or(false);
+
+        let is_msi = target_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("msi"))
+            .unwrap_or(false);
+
+        let canonical_target = target_path
+            .canonicalize()
+            .unwrap_or_else(|_| target_path.clone());
+        let clean_target = canonical_target
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .replace('/', "\\");
+        let work_dir = canonical_target
+            .parent()
+            .map(|p| {
+                p.to_string_lossy()
+                    .trim_start_matches(r"\\?\")
+                    .replace('/', "\\")
+            })
+            .unwrap_or_default();
+
+        let (exec_file, exec_params) = if is_msi {
+            (
+                "msiexec.exe".to_string(),
+                format!("/i \"{}\" /passive", clean_target),
             )
+        } else {
+            let scope_flag = if is_all_users_install {
+                "/AllUsers"
+            } else {
+                "/CurrentUser"
+            };
+            (clean_target, format!("{} /P /UPDATE /R", scope_flag))
         };
 
-        if res <= 32 {
-            return Err(format!("Administrator privileges were not granted (error code: {}). Update aborted.", res));
-        }
+        // Run ShellExecuteExW("runas") on a dedicated STA COM thread with SEE_MASK_NOASYNC
+        // so Windows reliably displays the UAC prompt parented to our window and waits for
+        // the user's decision before returning.
+        let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
+        std::thread::spawn(move || {
+            #[repr(C)]
+            struct ShellExecuteInfoW {
+                cb_size: u32,
+                f_mask: u32,
+                hwnd: *mut c_void,
+                lp_verb: *const u16,
+                lp_file: *const u16,
+                lp_parameters: *const u16,
+                lp_directory: *const u16,
+                n_show: i32,
+                h_inst_app: *mut c_void,
+                lp_id_list: *mut c_void,
+                lp_class: *const u16,
+                hkey_class: *mut c_void,
+                dw_hot_key: u32,
+                h_icon_or_monitor: *mut c_void,
+                h_process: *mut c_void,
+            }
 
-        // Delay slightly and terminate process so the elevated NSIS installer can replace files and restart FlowDown
+            #[link(name = "ole32")]
+            extern "system" {
+                fn CoInitializeEx(pv_reserved: *mut c_void, dw_co_init: u32) -> i32;
+                fn CoUninitialize();
+            }
+            #[link(name = "shell32")]
+            extern "system" {
+                fn ShellExecuteExW(p_exec_info: *mut ShellExecuteInfoW) -> i32;
+            }
+            #[link(name = "kernel32")]
+            extern "system" {
+                fn GetLastError() -> u32;
+                fn CloseHandle(h_object: *mut c_void) -> i32;
+            }
+
+            const COINIT_APARTMENTTHREADED: u32 = 0x2;
+            const COINIT_DISABLE_OLE1DDE: u32 = 0x4;
+            const SEE_MASK_NOCLOSEPROCESS: u32 = 0x0000_0040;
+            const SEE_MASK_NOASYNC: u32 = 0x0000_0100;
+            const SW_SHOWNORMAL: i32 = 1;
+            const ERROR_CANCELLED: u32 = 1223;
+
+            let hr = unsafe {
+                CoInitializeEx(
+                    std::ptr::null_mut(),
+                    COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE,
+                )
+            };
+            let com_inited = hr >= 0;
+
+            let verb: Vec<u16> = std::ffi::OsStr::new("runas")
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let file_wide: Vec<u16> = std::ffi::OsStr::new(&exec_file)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let params_wide: Vec<u16> = std::ffi::OsStr::new(&exec_params)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let dir_wide: Vec<u16> = std::ffi::OsStr::new(&work_dir)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+
+            let mut sei = ShellExecuteInfoW {
+                cb_size: std::mem::size_of::<ShellExecuteInfoW>() as u32,
+                f_mask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+                hwnd: main_hwnd_raw as *mut c_void,
+                lp_verb: verb.as_ptr(),
+                lp_file: file_wide.as_ptr(),
+                lp_parameters: params_wide.as_ptr(),
+                lp_directory: if work_dir.is_empty() {
+                    std::ptr::null()
+                } else {
+                    dir_wide.as_ptr()
+                },
+                n_show: SW_SHOWNORMAL,
+                h_inst_app: std::ptr::null_mut(),
+                lp_id_list: std::ptr::null_mut(),
+                lp_class: std::ptr::null(),
+                hkey_class: std::ptr::null_mut(),
+                dw_hot_key: 0,
+                h_icon_or_monitor: std::ptr::null_mut(),
+                h_process: std::ptr::null_mut(),
+            };
+
+            let ok = unsafe { ShellExecuteExW(&mut sei) };
+            let result = if ok != 0 {
+                if !sei.h_process.is_null() {
+                    unsafe { CloseHandle(sei.h_process) };
+                }
+                Ok(())
+            } else {
+                let err_code = unsafe { GetLastError() };
+                if err_code == ERROR_CANCELLED {
+                    Err("Administrator elevation was cancelled by the user. Update aborted.".to_string())
+                } else {
+                    Err(format!(
+                        "Failed to launch elevated installer (Win32 error {}).",
+                        err_code
+                    ))
+                }
+            };
+
+            if com_inited {
+                unsafe { CoUninitialize() };
+            }
+
+            let _ = tx.send(result);
+        });
+
+        let launch_res = rx
+            .await
+            .map_err(|_| "Installer launch thread terminated unexpectedly.".to_string())?;
+        launch_res?;
+
+        // Exit cleanly after the elevated installer is confirmed running so it can replace
+        // flowdown.exe and relaunch FlowDown automatically.
         std::thread::spawn(|| {
-            std::thread::sleep(std::time::Duration::from_millis(600));
+            std::thread::sleep(std::time::Duration::from_millis(400));
             std::process::exit(0);
         });
 
@@ -1051,7 +1242,8 @@ fn main() {
             register_file_associations,
             call_daemon_rpc,
             open_item,
-            download_and_launch_update
+            download_and_launch_update,
+            cancel_update_download
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
