@@ -96,7 +96,7 @@ impl RpcDispatcher {
             "core.getVersion" => Ok(json!({
                 "daemon": "flowdownd",
                 "app": "FlowDown",
-                "version": "2.1.4",
+                "version": "2.1.5",
                 "protocol": "jsonrpc-2.0",
                 "os": std::env::consts::OS,
                 "arch": std::env::consts::ARCH
@@ -1086,8 +1086,8 @@ impl RpcDispatcher {
             "system.updates.check" => Ok(json!({
                 "success": true,
                 "app": "FlowDown",
-                "currentVersion": "2.1.4",
-                "latestVersion": "2.1.4",
+                "currentVersion": "2.1.5",
+                "latestVersion": "2.1.5",
                 "channel": "stable",
                 "isUpToDate": true,
                 "releaseDate": "2026-11-19",
@@ -1306,45 +1306,58 @@ fn open_native_item(path: &Path) -> Value {
                 .trim_start_matches(r"\\?\")
                 .replace('/', "\\");
 
-            #[link(name = "shell32")]
-            extern "system" {
-                fn ShellExecuteW(
-                    hwnd: *mut std::ffi::c_void,
-                    lp_operation: *const u16,
-                    lp_file: *const u16,
-                    lp_parameters: *const u16,
-                    lp_directory: *const u16,
-                    n_show_cmd: i32,
-                ) -> isize;
-            }
-            let op: Vec<u16> = std::ffi::OsStr::new("open")
-                .encode_wide()
-                .chain(std::iter::once(0))
-                .collect();
-            let file: Vec<u16> = std::ffi::OsStr::new(&clean)
-                .encode_wide()
-                .chain(std::iter::once(0))
-                .collect();
-            let parent_str = Path::new(&clean)
-                .parent()
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let dir: Vec<u16> = std::ffi::OsStr::new(&parent_str)
-                .encode_wide()
-                .chain(std::iter::once(0))
-                .collect();
+            std::thread::spawn(move || -> bool {
+                #[link(name = "ole32")]
+                extern "system" {
+                    fn CoInitializeEx(pv_reserved: *mut std::ffi::c_void, dw_co_init: u32) -> i32;
+                    fn CoUninitialize();
+                }
+                #[link(name = "shell32")]
+                extern "system" {
+                    fn ShellExecuteW(
+                        hwnd: *mut std::ffi::c_void,
+                        lp_operation: *const u16,
+                        lp_file: *const u16,
+                        lp_parameters: *const u16,
+                        lp_directory: *const u16,
+                        n_show_cmd: i32,
+                    ) -> isize;
+                }
 
-            let res = unsafe {
-                ShellExecuteW(
-                    std::ptr::null_mut(),
-                    op.as_ptr(),
-                    file.as_ptr(),
-                    std::ptr::null(),
-                    if parent_str.is_empty() { std::ptr::null() } else { dir.as_ptr() },
-                    1,
-                )
-            };
-            res > 32
+                let hr = unsafe { CoInitializeEx(std::ptr::null_mut(), 0x2 | 0x4) };
+                let com_inited = hr >= 0;
+
+                let file: Vec<u16> = std::ffi::OsStr::new(&clean)
+                    .encode_wide()
+                    .chain(std::iter::once(0))
+                    .collect();
+                let parent_str = Path::new(&clean)
+                    .parent()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let dir: Vec<u16> = std::ffi::OsStr::new(&parent_str)
+                    .encode_wide()
+                    .chain(std::iter::once(0))
+                    .collect();
+
+                let res = unsafe {
+                    ShellExecuteW(
+                        std::ptr::null_mut(),
+                        std::ptr::null(),
+                        file.as_ptr(),
+                        std::ptr::null(),
+                        if parent_str.is_empty() { std::ptr::null() } else { dir.as_ptr() },
+                        1,
+                    )
+                };
+
+                if com_inited {
+                    unsafe { CoUninitialize() };
+                }
+                res > 32
+            })
+            .join()
+            .unwrap_or(false)
         }
         #[cfg(not(target_os = "windows"))]
         {

@@ -140,7 +140,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.1.4".to_string()
+    "2.1.5".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -603,50 +603,70 @@ fn win_shell_execute_open(target: &Path, is_dir: bool) -> Result<(), String> {
         return Ok(());
     }
 
-    #[link(name = "shell32")]
-    extern "system" {
-        fn ShellExecuteW(
-            hwnd: *mut std::ffi::c_void,
-            lp_operation: *const u16,
-            lp_file: *const u16,
-            lp_parameters: *const u16,
-            lp_directory: *const u16,
-            n_show_cmd: i32,
-        ) -> isize;
-    }
+    // Run ShellExecuteW on a dedicated STA COM thread (required by Windows for UWP / Store
+    // and modern shell handlers) using NULL verb so Windows executes the true default action.
+    let handle = std::thread::spawn(move || -> Result<(), String> {
+        #[link(name = "ole32")]
+        extern "system" {
+            fn CoInitializeEx(pv_reserved: *mut std::ffi::c_void, dw_co_init: u32) -> i32;
+            fn CoUninitialize();
+        }
+        #[link(name = "shell32")]
+        extern "system" {
+            fn ShellExecuteW(
+                hwnd: *mut std::ffi::c_void,
+                lp_operation: *const u16,
+                lp_file: *const u16,
+                lp_parameters: *const u16,
+                lp_directory: *const u16,
+                n_show_cmd: i32,
+            ) -> isize;
+        }
 
-    let op: Vec<u16> = std::ffi::OsStr::new("open")
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
-    let file: Vec<u16> = std::ffi::OsStr::new(&clean)
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
-    let parent_str = Path::new(&clean)
-        .parent()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let dir: Vec<u16> = std::ffi::OsStr::new(&parent_str)
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
+        const COINIT_APARTMENTTHREADED: u32 = 0x2;
+        const COINIT_DISABLE_OLE1DDE: u32 = 0x4;
 
-    let res = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            op.as_ptr(),
-            file.as_ptr(),
-            std::ptr::null(),
-            if parent_str.is_empty() { std::ptr::null() } else { dir.as_ptr() },
-            1, // SW_SHOWNORMAL
-        )
-    };
-    if res > 32 {
-        Ok(())
-    } else {
-        Err(format!("ShellExecuteW failed with code {}", res))
-    }
+        let hr = unsafe { CoInitializeEx(std::ptr::null_mut(), COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+        let com_inited = hr >= 0;
+
+        let file: Vec<u16> = std::ffi::OsStr::new(&clean)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let parent_str = Path::new(&clean)
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let dir: Vec<u16> = std::ffi::OsStr::new(&parent_str)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+
+        let res = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                std::ptr::null(), // Default shell verb (same as double-clicking in Explorer)
+                file.as_ptr(),
+                std::ptr::null(),
+                if parent_str.is_empty() { std::ptr::null() } else { dir.as_ptr() },
+                1, // SW_SHOWNORMAL
+            )
+        };
+
+        if com_inited {
+            unsafe { CoUninitialize() };
+        }
+
+        if res > 32 {
+            Ok(())
+        } else {
+            Err(format!("ShellExecuteW failed with code {}", res))
+        }
+    });
+
+    handle
+        .join()
+        .map_err(|_| "ShellExecuteW worker thread panicked".to_string())?
 }
 
 #[tauri::command]
@@ -691,7 +711,7 @@ async fn download_and_launch_update(
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.1.4")
+        .user_agent("FlowDown-Updater/2.1.5")
         .build()
         .map_err(|e| e.to_string())?;
 
