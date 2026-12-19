@@ -9,7 +9,66 @@ interface UpdateModalProps {
   osStyle?: 'windows' | 'macos' | 'linux';
 }
 
-type UpdateState = 'checking' | 'up-to-date' | 'downloading' | 'elevating' | 'error';
+type UpdateState = 'checking' | 'up-to-date' | 'downloading' | 'elevating' | 'launched' | 'error';
+
+function selectUpdateAsset(
+  assets: Array<{ name: string; downloadUrl: string; size: number }>,
+  platform: 'windows' | 'macos' | 'linux',
+  arch: string,
+  linuxPkg?: 'appimage' | 'deb' | 'rpm' | null
+) {
+  const usable = assets.filter((a) => {
+    const n = a.name.toLowerCase();
+    return !n.endsWith('.sig') && !n.endsWith('.json') && !n.endsWith('.sha256');
+  });
+  const isArm = arch.includes('aarch64') || arch.includes('arm64');
+  const matchesArch = (name: string) => {
+    const n = name.toLowerCase();
+    if (n.includes('universal')) return true;
+    return isArm
+      ? n.includes('aarch64') || n.includes('arm64')
+      : n.includes('x64') || n.includes('x86_64') || n.includes('amd64');
+  };
+
+  if (platform === 'macos') {
+    const dmgs = usable.filter((a) => a.name.toLowerCase().endsWith('.dmg'));
+    return (
+      dmgs.find((a) => a.name.toLowerCase().includes('universal')) ||
+      dmgs.find((a) => matchesArch(a.name)) ||
+      dmgs[0] ||
+      usable.find((a) => a.name.toLowerCase().endsWith('.pkg')) ||
+      usable.find((a) => a.name.toLowerCase().endsWith('.app.tar.gz')) ||
+      null
+    );
+  }
+
+  if (platform === 'linux') {
+    const pickExt = (ext: string) => {
+      const list = usable.filter((a) => a.name.toLowerCase().endsWith(ext));
+      return list.find((a) => matchesArch(a.name)) || list[0] || null;
+    };
+    if (linuxPkg === 'deb') {
+      return pickExt('.deb') || pickExt('.appimage') || pickExt('.rpm');
+    }
+    if (linuxPkg === 'rpm') {
+      return pickExt('.rpm') || pickExt('.appimage') || pickExt('.deb');
+    }
+    return pickExt('.appimage') || pickExt('.deb') || pickExt('.rpm');
+  }
+
+  // Windows
+  const setupExes = usable.filter((a) => {
+    const n = a.name.toLowerCase();
+    return n.endsWith('-setup.exe') || n.endsWith('setup.exe');
+  });
+  return (
+    setupExes.find((a) => matchesArch(a.name)) ||
+    setupExes[0] ||
+    usable.find((a) => a.name.toLowerCase().endsWith('.exe')) ||
+    usable.find((a) => a.name.toLowerCase().endsWith('.msi')) ||
+    null
+  );
+}
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osStyle = 'windows' }) => {
   const [state, setState] = useState<UpdateState>('checking');
@@ -52,18 +111,25 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
         return;
       }
 
-      // Update available -> trigger automated download & elevation procedure immediately
+      // Update available -> detect host OS/arch and select matching native installer
       setLatestVersion(res.latestVersion);
+      const osInfo = await apiClient.getOsPaths().catch(() => null);
+      if (cancelledRef.current) return;
+
+      const rawPlatform = (osInfo?.platform || navigator.platform || navigator.userAgent || '').toLowerCase();
+      const hostPlatform: 'windows' | 'macos' | 'linux' = rawPlatform.includes('mac') || rawPlatform.includes('darwin')
+        ? 'macos'
+        : rawPlatform.includes('linux')
+          ? 'linux'
+          : 'windows';
+      const hostArch = (osInfo?.arch || navigator.userAgent || 'x86_64').toLowerCase();
+
       const assets = res.assets || [];
-      const targetAsset =
-        assets.find((a) => a.name.toLowerCase().endsWith('-setup.exe') || a.name.toLowerCase().endsWith('setup.exe')) ||
-        assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ||
-        assets.find((a) => a.name.toLowerCase().endsWith('.msi')) ||
-        assets[0];
+      const targetAsset = selectUpdateAsset(assets, hostPlatform, hostArch, osInfo?.linuxPkg);
 
       if (!targetAsset) {
         setState('error');
-        setErrorMessage('No executable installer package found in the latest release.');
+        setErrorMessage(`No compatible installer package found for ${hostPlatform} in the latest release.`);
         return;
       }
 
@@ -80,7 +146,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
       });
 
       if (cancelledRef.current) return;
-      setState('elevating');
+      setState(hostPlatform === 'windows' ? 'elevating' : 'launched');
     } catch (err: any) {
       if (cancelledRef.current) return;
       console.error('[UpdateModal] Error in automated update flow:', err);
@@ -153,6 +219,11 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
                 <CheckCircle2 className="w-6 h-6" />
               </div>
             )}
+            {state === 'launched' && (
+              <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+            )}
             {state === 'downloading' && (
               <div className="w-12 h-12 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center">
                 <Download className="w-6 h-6 animate-bounce" />
@@ -176,6 +247,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
             {state === 'up-to-date' && 'FlowDown is Up to Date'}
             {state === 'downloading' && `Downloading FlowDown v${latestVersion || ''}`}
             {state === 'elevating' && 'Applying Update...'}
+            {state === 'launched' && 'Update Package Ready'}
             {state === 'error' && 'Update Check Failed'}
           </h3>
 
@@ -195,6 +267,11 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
             {state === 'elevating' && (
               <>
                 Please approve the system permission prompt if requested. FlowDown will apply the update and relaunch automatically.
+              </>
+            )}
+            {state === 'launched' && (
+              <>
+                The update package for <span className="font-semibold text-[var(--os-text)]">v{latestVersion}</span> has been opened. Follow the installer prompt to complete updating FlowDown.
               </>
             )}
             {state === 'error' && (
@@ -239,7 +316,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
 
           {/* Action Buttons */}
           <div className="mt-5 w-full flex items-center justify-end gap-2 pt-3 border-t border-[var(--os-border-subtle)]">
-            {state === 'up-to-date' && (
+            {(state === 'up-to-date' || state === 'launched') && (
               <button
                 type="button"
                 onClick={onClose}

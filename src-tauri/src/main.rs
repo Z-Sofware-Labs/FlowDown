@@ -354,8 +354,28 @@ fn get_os_paths() -> serde_json::Value {
                 .to_string_lossy()
                 .into_owned()
         });
+    let linux_pkg: Option<&str> = {
+        #[cfg(target_os = "linux")]
+        {
+            if std::env::var_os("APPIMAGE").is_some() {
+                Some("appimage")
+            } else if Path::new("/usr/bin/dpkg").exists() {
+                Some("deb")
+            } else if Path::new("/usr/bin/rpm").exists() {
+                Some("rpm")
+            } else {
+                Some("appimage")
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            None
+        }
+    };
     serde_json::json!({
         "platform": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "linuxPkg": linux_pkg,
         "userHome": home,
         "downloadDir": download_dir
     })
@@ -1001,17 +1021,94 @@ async fn download_and_launch_update(
 
     #[cfg(target_os = "macos")]
     {
-        let _ = std::process::Command::new("open")
+        let status = std::process::Command::new("open")
             .arg(&target_path)
-            .spawn();
+            .status()
+            .map_err(|e| format!("Failed to open macOS update package: {}", e))?;
+        if !status.success() {
+            return Err(format!(
+                "Failed to open macOS update package (exit code: {:?}).",
+                status.code()
+            ));
+        }
         Ok(true)
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
-        let _ = std::process::Command::new("xdg-open")
+        use std::os::unix::fs::PermissionsExt;
+
+        let ext = target_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+
+        if ext == "appimage" {
+            // Ensure the downloaded AppImage is executable, then launch it directly.
+            if let Ok(meta) = std::fs::metadata(&target_path) {
+                let mut perms = meta.permissions();
+                perms.set_mode(perms.mode() | 0o755);
+                let _ = std::fs::set_permissions(&target_path, perms);
+            }
+            std::process::Command::new(&target_path)
+                .spawn()
+                .map_err(|e| format!("Failed to launch AppImage update: {}", e))?;
+
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                std::process::exit(0);
+            });
+            return Ok(true);
+        }
+
+        if ext == "deb" || ext == "rpm" {
+            let target_clone = target_path.clone();
+            let ext_clone = ext.clone();
+            let pkexec_result = tokio::task::spawn_blocking(move || -> Result<bool, String> {
+                let mut cmd = std::process::Command::new("pkexec");
+                if ext_clone == "deb" {
+                    if Path::new("/usr/bin/apt-get").exists() {
+                        cmd.args(["apt-get", "install", "-y"]).arg(&target_clone);
+                    } else {
+                        cmd.args(["dpkg", "-i"]).arg(&target_clone);
+                    }
+                } else if Path::new("/usr/bin/dnf").exists() {
+                    cmd.args(["dnf", "install", "-y"]).arg(&target_clone);
+                } else {
+                    cmd.args(["rpm", "-Uvh"]).arg(&target_clone);
+                }
+
+                match cmd.status() {
+                    Ok(status) => {
+                        if status.success() {
+                            Ok(true)
+                        } else if status.code() == Some(126) || status.code() == Some(127) {
+                            Err("Administrator elevation was cancelled by the user. Update aborted.".to_string())
+                        } else {
+                            Err(format!(
+                                "Package installation failed (exit code: {:?}).",
+                                status.code()
+                            ))
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+                    Err(e) => Err(format!("Failed to invoke pkexec: {}", e)),
+                }
+            })
+            .await
+            .map_err(|_| "Update installer task terminated unexpectedly.".to_string())??;
+
+            if pkexec_result {
+                return Ok(true);
+            }
+        }
+
+        // Fallback: open with desktop software center / default handler
+        std::process::Command::new("xdg-open")
             .arg(&target_path)
-            .spawn();
+            .spawn()
+            .map_err(|e| format!("Failed to open Linux update package: {}", e))?;
         Ok(true)
     }
 }

@@ -593,6 +593,26 @@ export const apiClient = {
     }
   },
 
+  // 6d. Query host OS platform, CPU architecture, Linux package preference, and user directories
+  async getOsPaths(): Promise<{
+    platform: string;
+    arch?: string;
+    linuxPkg?: 'appimage' | 'deb' | 'rpm' | null;
+    userHome?: string;
+    downloadDir?: string;
+  } | null> {
+    try {
+      const winAny = typeof window !== 'undefined' ? (window as any) : null;
+      if (winAny && ('__TAURI_INTERNALS__' in winAny || '__TAURI__' in winAny)) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        return await invoke('get_os_paths');
+      }
+    } catch {
+      // Ignore outside Tauri
+    }
+    return null;
+  },
+
   // 7. Probe remote HTTP URL for byte ranges and direct speed potential
   async probeHttpUrl(url: string, userAgent?: string): Promise<ProbeResponse | null> {
     const rpcRes = await callRpc<any>('http.probe', { url });
