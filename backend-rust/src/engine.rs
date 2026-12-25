@@ -133,7 +133,7 @@ impl DaemonEngine {
             session_downloaded: Arc::new(AtomicU64::new(0)),
             session_uploaded: Arc::new(AtomicU64::new(0)),
             libqrbit,
-            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.6 (RustCore)")),
+            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.7 (RustCore)")),
             http_controls: Arc::new(RwLock::new(HashMap::new())),
             swarm_controls: Arc::new(RwLock::new(HashMap::new())),
             rqbit_session: Arc::new(tokio::sync::RwLock::new(None)),
@@ -1560,8 +1560,10 @@ impl DaemonEngine {
                     t.progress = ((verified_bytes as f64 / t.size as f64) * 100.0) as f32;
                     if verified_bytes >= t.size {
                         t.progress = 100.0;
-                        t.status = "seeding".to_string();
-                        t.eta = "Seeding".to_string();
+                        if t.status != "seeding" {
+                            t.status = "completed".to_string();
+                            t.eta = "Done".to_string();
+                        }
                     }
                 }
                 t.status_note = format!("Rechecked SHA-1 pieces ({:.1}%)", t.progress);

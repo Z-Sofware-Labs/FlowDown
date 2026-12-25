@@ -44,7 +44,7 @@ export class TorrentEngine {
   };
   private speedHistory: SpeedHistoryPoint[] = [];
   private logs: LogEntry[] = [
-    { id: '1', timestamp: '16:50:01', type: 'INFO', message: 'FlowDown Engine v2.1.6 initialized (Qt 6 + Rust core).' },
+    { id: '1', timestamp: '16:50:01', type: 'INFO', message: 'FlowDown Engine v2.1.7 initialized (Qt 6 + Rust core).' },
     { id: '2', timestamp: '16:50:02', type: 'LIBQRBIT', message: 'libqrbit v3.4.1 runtime loaded: Multi-Path Morphing, Decoy Tunneling, UDP Hole Punching ready.' },
     { id: '3', timestamp: '16:50:04', type: 'SECURITY', message: 'DHT node discovery bound to ephemeral obfuscated port 52841.' },
     { id: '4', timestamp: '16:52:12', type: 'TORRENT', message: 'Transfer queue initialized (0 active transfers).' },
@@ -140,7 +140,7 @@ export class TorrentEngine {
       : undefined;
     const mappedStatus: TorrentStatus =
       raw.status === 'completed'
-        ? 'seeding'
+        ? 'completed'
         : raw.status === 'metadata'
         ? 'downloading'
         : (raw.status as TorrentStatus) || 'downloading';
@@ -517,6 +517,21 @@ export class TorrentEngine {
         continue;
       }
 
+      if (tor.status === 'completed') {
+        candidates.push({
+          id: tor.id,
+          rawDown: 0,
+          rawUp: 0,
+          bypassedGain: 0,
+          throttlingDetected: false,
+          throttlingRatio: 0,
+          status: 'completed',
+          effectivePeers: 0,
+          effectiveSeeds: 0,
+        });
+        continue;
+      }
+
       if (tor.status === 'seeding') {
         const up = Math.floor(1400000 + Math.random() * 800000);
         sumRawUp += up;
@@ -626,7 +641,7 @@ export class TorrentEngine {
     // Pass 2: Apply scaled speeds and advance byte progress
     this.torrents = this.torrents.map((tor) => {
       const cand = candidates.find((c) => c.id === tor.id);
-      if (!cand || tor.status === 'paused' || tor.status === 'error' || tor.status === 'queued') {
+      if (!cand || tor.status === 'paused' || tor.status === 'error' || tor.status === 'queued' || tor.status === 'completed') {
         return { ...tor, downloadSpeed: 0, uploadSpeed: 0 };
       }
 
@@ -703,8 +718,8 @@ export class TorrentEngine {
         downloadSpeed: isFinished ? 0 : effectiveDown,
         uploadSpeed: effectiveUp,
         progress: newProgress,
-        status: isFinished ? 'seeding' : cand.status,
-        eta: isFinished ? 'Seeding' : eta,
+        status: isFinished ? (tor.isHttpSegmented ? 'completed' : 'seeding') : cand.status,
+        eta: isFinished ? (tor.isHttpSegmented ? 'Completed' : 'Seeding') : eta,
         seedsConnected: isFinished ? cand.effectiveSeeds : (tor.isHttpSegmented ? 0 : cand.effectiveSeeds),
         peersConnected: cand.effectivePeers,
         completedPieces: isFinished ? completedPieces.map(() => true) : completedPieces,
@@ -887,7 +902,7 @@ export class TorrentEngine {
 
   public resliceHttpDownloads(segmentsCount: number) {
     this.torrents = this.torrents.map((t) => {
-      if (t.isHttpSegmented && t.status !== 'seeding' && t.status !== 'paused' && t.progress < 100) {
+      if (t.isHttpSegmented && t.status !== 'completed' && t.status !== 'seeding' && t.status !== 'paused' && t.progress < 100) {
         const chunkSize = Math.floor(t.size / segmentsCount);
         const newSegments = [];
         for (let i = 0; i < segmentsCount; i++) {
@@ -967,7 +982,9 @@ export class TorrentEngine {
     if (this.rustDaemonConnected) {
       void apiClient.resumeTransferRpc(id).then(() => this.syncFromRustDaemon());
     }
-    this.torrents = this.torrents.map((t) => (t.id === id ? { ...t, status: t.progress >= 100 ? 'seeding' : 'downloading' } : t));
+    this.torrents = this.torrents.map((t) =>
+      t.id === id ? { ...t, status: t.progress >= 100 ? (t.isHttpSegmented ? 'completed' : 'seeding') : 'downloading' } : t
+    );
     this.notify();
   }
 
@@ -984,7 +1001,10 @@ export class TorrentEngine {
     if (this.rustDaemonConnected) {
       void apiClient.resumeAllRpc().then(() => this.syncFromRustDaemon());
     }
-    this.torrents = this.torrents.map((t) => ({ ...t, status: t.progress >= 100 ? 'seeding' : 'downloading' }));
+    this.torrents = this.torrents.map((t) => ({
+      ...t,
+      status: t.progress >= 100 ? (t.isHttpSegmented ? 'completed' : 'seeding') : 'downloading',
+    }));
     this.addLog('INFO', 'Resumed all transfers.');
     this.notify();
   }
@@ -1040,7 +1060,9 @@ export class TorrentEngine {
         if (t.id === id) {
           const nextStatus =
             t.progress >= 100
-              ? 'seeding'
+              ? t.isHttpSegmented
+                ? 'completed'
+                : 'seeding'
               : prevStatus === 'paused'
               ? 'paused'
               : t.libqrbitEnabled && this.ispThrottlingActive
@@ -1049,7 +1071,14 @@ export class TorrentEngine {
           return {
             ...t,
             status: nextStatus,
-            eta: t.progress >= 100 ? 'Seeding' : prevStatus === 'paused' ? 'Paused' : calculateEta(t.size - t.downloaded, 8500000),
+            eta:
+              t.progress >= 100
+                ? t.isHttpSegmented
+                  ? 'Completed'
+                  : 'Seeding'
+                : prevStatus === 'paused'
+                ? 'Paused'
+                : calculateEta(t.size - t.downloaded, 8500000),
           };
         }
         return t;

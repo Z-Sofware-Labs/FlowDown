@@ -1,6 +1,7 @@
 export type TorrentStatus = 
   | 'downloading'
   | 'seeding'
+  | 'completed'
   | 'paused'
   | 'queued'
   | 'checking'

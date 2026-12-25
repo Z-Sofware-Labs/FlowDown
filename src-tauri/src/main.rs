@@ -140,7 +140,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.1.6".to_string()
+    "2.1.7".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -749,7 +749,7 @@ async fn download_and_launch_update(
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.1.6")
+        .user_agent("FlowDown-Updater/2.1.7")
         .build()
         .map_err(|e| e.to_string())?;
 

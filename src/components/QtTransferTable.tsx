@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
-  FileText, Download, Upload, PauseCircle, AlertTriangle, 
+  FileText, Download, Upload, PauseCircle, AlertTriangle, CheckCircle2,
   ShieldCheck, Globe, RefreshCw, Trash2, 
   Copy, Play, Square, Pause, CheckSquare, Info, FolderOpen, Pencil, Hash, Link,
   ChevronRight, Check, Gauge
@@ -266,6 +266,11 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                       <span className={`truncate ${isSelected ? 'text-[#CF222E] dark:text-white font-semibold' : 'text-[#CF222E] dark:text-rose-400 font-medium'}`}>
                         ISP Throttled!
                       </span>
+                    </>
+                  ) : tor.status === 'completed' ? (
+                    <>
+                      <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#1A7F37] dark:text-white' : 'text-[#1A7F37] dark:text-emerald-400'}`} />
+                      <span className={`truncate ${isSelected ? 'text-[#1A7F37] dark:text-white font-semibold' : 'text-[#1A7F37] dark:text-emerald-400 font-medium'}`}>Completed</span>
                     </>
                   ) : tor.status === 'seeding' ? (
                     <>

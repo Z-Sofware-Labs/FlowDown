@@ -72,7 +72,7 @@ function selectUpdateAsset(
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osStyle = 'windows' }) => {
   const [state, setState] = useState<UpdateState>('checking');
-  const [currentVersion, setCurrentVersion] = useState('2.1.6');
+  const [currentVersion, setCurrentVersion] = useState('2.1.7');
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<{ downloaded: number; total: number; percentage: number }>({
     downloaded: 0,
@@ -104,7 +104,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose, osSty
         return;
       }
 
-      setCurrentVersion(res.currentVersion || '2.1.6');
+      setCurrentVersion(res.currentVersion || '2.1.7');
 
       if (!res.hasUpdate) {
         setState('up-to-date');
