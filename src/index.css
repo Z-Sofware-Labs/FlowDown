@@ -275,3 +275,14 @@
   color: var(--os-selected-row-text, #ffffff) !important;
   box-shadow: inset 2px 0 0 var(--os-accent), inset 0 1px 0 var(--os-selected-border, transparent), inset 0 -1px 0 var(--os-selected-border, transparent);
 }
+
+/* Low-resource / reduced motion support for older GPUs and accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

@@ -422,15 +422,16 @@ export const apiClient = {
 
   // 4c. Open file directly with default application, or open folder if directory
   async openItem(targetPath: string): Promise<boolean> {
-    try {
-      const winAny = typeof window !== 'undefined' ? (window as any) : null;
-      if (winAny && ('__TAURI_INTERNALS__' in winAny || '__TAURI__' in winAny)) {
+    const winAny = typeof window !== 'undefined' ? (window as any) : null;
+    if (winAny && ('__TAURI_INTERNALS__' in winAny || '__TAURI__' in winAny)) {
+      try {
         const { invoke } = await import('@tauri-apps/api/core');
         await invoke('open_item', { path: targetPath });
         return true;
+      } catch {
+        // In Tauri desktop mode, open_item is authoritative; do not fall through to dev HTTP server
+        return false;
       }
-    } catch {
-      // Fall through to RPC / HTTP
     }
 
     const rpcRes = await callRpc<{ success: boolean }>('system.fs.openItem', { path: targetPath });
@@ -481,7 +482,7 @@ export const apiClient = {
 
   // 6. Check official software updates on-demand against GitHub Releases
   async checkForUpdates(): Promise<UpdateCheckResponse | null> {
-    const currentVersion = '2.1.7';
+    const currentVersion = '2.2.0';
     try {
       const resp = await fetch('https://api.github.com/repos/Z-Sofware-Labs/FlowDown/releases/latest', {
         headers: {
@@ -871,7 +872,7 @@ export const apiClient = {
     return {
       daemon: res.daemon || 'node-preview',
       app: res.app || 'FlowDown',
-      version: res.version || '2.1.7',
+      version: res.version || '2.2.0',
       rustConnected: res.daemon === 'flowdownd',
     };
   },

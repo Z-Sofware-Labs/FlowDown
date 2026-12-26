@@ -140,7 +140,7 @@ async fn get_or_init_embedded_dispatcher() -> Arc<rpc::RpcDispatcher> {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    "2.1.7".to_string()
+    "2.2.0".to_string()
 }
 
 async fn run_local_evasion_probe() -> Result<serde_json::Value, String> {
@@ -693,11 +693,21 @@ fn win_shell_execute_open(target: &Path, is_dir: bool) -> Result<(), String> {
 fn open_item(path: String) -> Result<bool, String> {
     let p = Path::new(&path);
     if !p.exists() {
+        eprintln!("[FlowDown][open_item] Missing path: {}", path);
         return Err("File or directory does not exist on disk".to_string());
     }
+    let is_dir = p.is_dir();
+    eprintln!(
+        "[FlowDown][open_item] Opening {} -> {}",
+        if is_dir { "directory" } else { "file" },
+        path
+    );
     #[cfg(target_os = "windows")]
     {
-        win_shell_execute_open(p, p.is_dir())?;
+        if let Err(err) = win_shell_execute_open(p, is_dir) {
+            eprintln!("[FlowDown][open_item] Failed to open {}: {}", path, err);
+            return Err(err);
+        }
         Ok(true)
     }
     #[cfg(target_os = "macos")]
@@ -727,6 +737,7 @@ fn update_cancel_notify() -> &'static tokio::sync::Notify {
 
 #[tauri::command]
 fn cancel_update_download() -> bool {
+    eprintln!("[FlowDown][updater] Update download cancelled by user.");
     UPDATE_CANCELLED.store(true, std::sync::atomic::Ordering::SeqCst);
     update_cancel_notify().notify_waiters();
     true
@@ -749,7 +760,7 @@ async fn download_and_launch_update(
     let target_path = temp_dir.join(&file_name);
 
     let client = reqwest::Client::builder()
-        .user_agent("FlowDown-Updater/2.1.7")
+        .user_agent("FlowDown-Updater/2.2.0")
         .build()
         .map_err(|e| e.to_string())?;
 

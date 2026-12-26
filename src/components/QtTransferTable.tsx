@@ -164,7 +164,7 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
               <td key={colId} className={`${cellPad} font-medium overflow-hidden`}>
                 <div className="flex items-center gap-2 min-w-0">
                   {tor.isMissing ? (
-                    <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400 animate-pulse'}`} />
+                    <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400'}`} />
                   ) : tor.isHttpSegmented ? (
                     <Globe className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--os-selected-row-text)]' : 'text-[#1A7F37] dark:text-emerald-400'}`} />
                   ) : (
@@ -248,7 +248,7 @@ const TransferTableRow: React.FC<TransferTableRowProps> = React.memo(({
                 <div className="flex items-center gap-1.5 text-[11px] min-w-0">
                   {tor.isMissing ? (
                     <>
-                      <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400 animate-pulse'}`} />
+                      <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400'}`} />
                       <span className={`truncate font-semibold ${isSelected ? 'text-[#CF222E] dark:text-white' : 'text-[#CF222E] dark:text-rose-400'}`} title="File or directory missing from disk">
                         Missing File.
                       </span>

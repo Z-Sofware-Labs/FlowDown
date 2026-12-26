@@ -252,20 +252,33 @@ export default function App() {
     const isNestedTorrent = !tor.isHttpSegmented && (isMultiFile || hasNestedPath);
 
     if (isNestedTorrent) {
-      // Nested torrent: open that directory directly using the default OS file manager
+      // Nested torrent: open its directory directly using the default OS file manager.
+      // When librqbit has already set tor.savePath to the torrent's dedicated subfolder
+      // (different from the generic defaultDownloadDir), open normalizedSave directly first
+      // instead of appending tor.name (which may differ from the on-disk folder name).
+      const isDedicatedSubfolder =
+        normalizedSave.toLowerCase() !== normalize(defaultDownloadDir).toLowerCase();
       const endsWithName = normalizedSave.toLowerCase().endsWith(tor.name.toLowerCase());
       const nestedDir = endsWithName ? normalizedSave : `${normalizedSave}${sep}${tor.name}`;
 
-      let opened = await apiClient.openItem(nestedDir);
-      let resolvedDir = nestedDir;
-      if (!opened && nestedDir !== normalizedSave) {
-        // librqbit may have already updated tor.savePath to the sanitized subfolder
-        opened = await apiClient.openItem(normalizedSave);
-        resolvedDir = normalizedSave;
+      const candidates = isDedicatedSubfolder
+        ? [normalizedSave, nestedDir]
+        : [nestedDir, normalizedSave];
+
+      let opened = false;
+      let resolvedDir = candidates[0];
+      for (const dir of candidates) {
+        if (!dir) continue;
+        if (await apiClient.openItem(dir)) {
+          opened = true;
+          resolvedDir = dir;
+          break;
+        }
       }
+
       if (!opened) {
         showToast('File Missing or Deleted', `Cannot open directory "${tor.name}". It is not found on disk.`);
-        torrentEngine.addLog('TORRENT', `Attempted to open missing directory "${nestedDir}".`);
+        torrentEngine.addLog('TORRENT', `Attempted to open missing directory "${candidates[0]}".`);
       } else {
         torrentEngine.addLog('INFO', `Opened directory "${resolvedDir}" [OS File Manager].`);
         showToast('Opened Directory', `${tor.name}`);

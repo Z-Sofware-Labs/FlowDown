@@ -124,13 +124,30 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
         setSubmenuOpen(null);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setActiveMenu(null);
+        setSubmenuOpen(null);
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleMenuClick = (menuName: string) => {
     setActiveMenu(activeMenu === menuName ? null : menuName);
     setSubmenuOpen(null);
+  };
+
+  const handleMenuHover = (menuName: string) => {
+    if (activeMenu !== null && activeMenu !== menuName) {
+      setActiveMenu(menuName);
+      setSubmenuOpen(null);
+    }
   };
 
   const handleAction = (callback: () => void) => {
@@ -182,6 +199,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
       <div className="relative">
         <button
           onClick={() => handleMenuClick('file')}
+          onMouseEnter={() => handleMenuHover('file')}
           className={`px-2 py-0.5 rounded text-[11px] hover:bg-[var(--os-bg-hover)] transition-colors ${
             activeMenu === 'file' ? 'bg-[var(--os-accent)] text-white' : ''
           }`}
@@ -228,6 +246,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
       <div className="relative">
         <button
           onClick={() => handleMenuClick('edit')}
+          onMouseEnter={() => handleMenuHover('edit')}
           className={`px-2 py-0.5 rounded text-[11px] hover:bg-[var(--os-bg-hover)] transition-colors ${
             activeMenu === 'edit' ? 'bg-[var(--os-accent)] text-white' : ''
           }`}
@@ -273,6 +292,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
       <div className="relative">
         <button
           onClick={() => handleMenuClick('view')}
+          onMouseEnter={() => handleMenuHover('view')}
           className={`px-2 py-0.5 rounded text-[11px] hover:bg-[var(--os-bg-hover)] transition-colors ${
             activeMenu === 'view' ? 'bg-[var(--os-accent)] text-white' : ''
           }`}
@@ -323,6 +343,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
       <div className="relative">
         <button
           onClick={() => handleMenuClick('tools')}
+          onMouseEnter={() => handleMenuHover('tools')}
           className={`px-2 py-0.5 rounded text-[11px] hover:bg-[var(--os-bg-hover)] transition-colors ${
             activeMenu === 'tools' ? 'bg-[var(--os-accent)] text-white' : ''
           }`}
@@ -417,6 +438,7 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
       <div className="relative">
         <button
           onClick={() => handleMenuClick('help')}
+          onMouseEnter={() => handleMenuHover('help')}
           className={`px-2 py-0.5 rounded text-[11px] hover:bg-[var(--os-bg-hover)] transition-colors ${
             activeMenu === 'help' ? 'bg-[var(--os-accent)] text-white' : ''
           }`}

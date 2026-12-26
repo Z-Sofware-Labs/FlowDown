@@ -548,20 +548,37 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
             )}
 
             {/* 4. Pieces Map Tab */}
-            {activeTab === 'pieces' && torrent && (
+            {activeTab === 'pieces' && torrent && (() => {
+              const totalPieces = Math.max(1, torrent.piecesCount || 64);
+              const doneCount =
+                torrent.completedPieces.length > 0
+                  ? torrent.completedPieces.filter(Boolean).length
+                  : Math.round((Math.min(100, Math.max(0, torrent.progress || 0)) / 100) * totalPieces);
+              const piecesGrid =
+                torrent.completedPieces.length > 0
+                  ? torrent.completedPieces
+                  : Array.from({ length: totalPieces }, (_, i) => i < doneCount);
+              const activeSet =
+                torrent.activePieces.length > 0
+                  ? new Set(torrent.activePieces)
+                  : doneCount < totalPieces && torrent.downloadSpeed > 0
+                  ? new Set([doneCount])
+                  : new Set<number>();
+
+              return (
               <div className="h-full flex flex-col">
                 <div className="flex items-center justify-between pb-2 text-[11px] font-mono border-b border-[var(--os-border)] mb-2">
                   <div className="flex items-center gap-4">
-                    <span>Total Pieces: <strong>{torrent.piecesCount}</strong></span>
+                    <span>Total Pieces: <strong>{totalPieces}</strong></span>
                     <span>Piece Size: <strong>{formatBytes(pieceSize)}</strong></span>
-                    <span>Verified Chunks: <strong className="text-emerald-700 dark:text-emerald-400">{torrent.completedPieces.filter(Boolean).length}</strong></span>
+                    <span>Verified Chunks: <strong className="text-emerald-700 dark:text-emerald-400">{doneCount}</strong></span>
                   </div>
                   <div className="flex items-center gap-3 text-[10px]">
                     <span className="flex items-center gap-1">
                       <span className="w-2.5 h-2.5 bg-emerald-500 rounded-xs" /> Verified
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="w-2.5 h-2.5 bg-[var(--os-accent)] rounded-xs animate-pulse" /> Active Chunks
+                      <span className="w-2.5 h-2.5 bg-[var(--os-accent)] rounded-xs" /> Active Chunks
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="w-2.5 h-2.5 bg-[var(--os-border)] rounded-xs" /> Missing
@@ -571,17 +588,17 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
 
                 {/* 2D Piece Grid */}
                 <div className="flex-1 overflow-y-auto p-1 bg-[var(--os-bg-content)] rounded border border-[var(--os-border)] flex flex-wrap gap-[2px] content-start">
-                  {torrent.completedPieces.map((isDone, idx) => {
-                    const isActive = torrent.activePieces.includes(idx);
+                  {piecesGrid.map((isDone, idx) => {
+                    const isActive = activeSet.has(idx);
                     return (
                       <div
                         key={idx}
                         title={`Piece #${idx} - ${isDone ? 'Verified (SHA-1 OK)' : isActive ? 'Actively Downloading' : 'Queued (Rarest-first)'}`}
-                        className={`w-3.5 h-3.5 rounded-[1px] transition-colors cursor-pointer ${
+                        className={`w-3.5 h-3.5 rounded-[1px] cursor-pointer ${
                           isDone
                             ? 'bg-emerald-500 hover:bg-emerald-400'
                             : isActive
-                            ? 'bg-[var(--os-accent)] animate-pulse'
+                            ? 'bg-[var(--os-accent)]'
                             : 'bg-[var(--os-border-subtle)] hover:bg-[var(--os-border)]'
                         }`}
                       />
@@ -589,7 +606,8 @@ export const QtDetailTabs: React.FC<QtDetailTabsProps> = ({
                   })}
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* 5. Speed Graph Tab */}
             {activeTab === 'speed' && (

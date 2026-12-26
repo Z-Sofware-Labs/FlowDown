@@ -24,7 +24,7 @@ interface QtStatusBarProps {
   onResetSessionStats?: () => void;
 }
 
-export const QtStatusBar: React.FC<QtStatusBarProps> = ({
+export const QtStatusBar: React.FC<QtStatusBarProps> = React.memo(({
   totalDownSpeed,
   totalUpSpeed,
   sessionDownloaded = 0,
@@ -247,4 +247,4 @@ export const QtStatusBar: React.FC<QtStatusBarProps> = ({
       </div>
     </div>
   );
-};
+});

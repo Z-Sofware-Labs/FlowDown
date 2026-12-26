@@ -15,7 +15,7 @@ const __dirname = path.dirname(__filename);
 
 // Read version directly from package.json for consistency
 const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8'));
-const APP_VERSION = pkg.version || '2.1.7';
+const APP_VERSION = pkg.version || '2.2.0';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3000;
@@ -773,14 +773,13 @@ async function startServer() {
       return res.status(400).json({ success: false, message: 'path is required' });
     }
 
+    if (!fs.existsSync(targetPath)) {
+      return res.status(404).json({ success: false, message: 'File or directory does not exist on disk' });
+    }
+
     try {
       const platform = os.platform();
-      let isFile = false;
-      try {
-        isFile = fs.statSync(targetPath).isFile();
-      } catch {
-        isFile = false;
-      }
+      const isFile = fs.statSync(targetPath).isFile();
 
       if (platform === 'win32') {
         const norm = targetPath.replace(/\//g, '\\');

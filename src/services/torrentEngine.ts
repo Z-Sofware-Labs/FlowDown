@@ -44,11 +44,12 @@ export class TorrentEngine {
   };
   private speedHistory: SpeedHistoryPoint[] = [];
   private logs: LogEntry[] = [
-    { id: '1', timestamp: '16:50:01', type: 'INFO', message: 'FlowDown Engine v2.1.7 initialized (Qt 6 + Rust core).' },
+    { id: '1', timestamp: '16:50:01', type: 'INFO', message: 'FlowDown Engine v2.2.0 initialized (Qt 6 + Rust core).' },
     { id: '2', timestamp: '16:50:02', type: 'LIBQRBIT', message: 'libqrbit v3.4.1 runtime loaded: Multi-Path Morphing, Decoy Tunneling, UDP Hole Punching ready.' },
     { id: '3', timestamp: '16:50:04', type: 'SECURITY', message: 'DHT node discovery bound to ephemeral obfuscated port 52841.' },
     { id: '4', timestamp: '16:52:12', type: 'TORRENT', message: 'Transfer queue initialized (0 active transfers).' },
   ];
+  private seenDaemonLogs = new Set<string>();
   private listeners: Set<() => void> = new Set();
   private loopTimeoutId: number | null = null;
   private ispThrottlingActive: boolean = true; // active network throttling detected & bypassed by libqrbit
@@ -145,8 +146,6 @@ export class TorrentEngine {
         ? 'downloading'
         : (raw.status as TorrentStatus) || 'downloading';
     const pieceCount = isHttp ? Math.max(1, segments?.length || Number(raw.peers_total || 8)) : 64;
-    const donePiecesCount = Math.round(((Number(raw.progress || 0)) / 100) * pieceCount);
-    const completedPieces = Array.from({ length: pieceCount }, (_, i) => i < donePiecesCount);
 
     return {
       id: String(raw.id),
@@ -173,8 +172,8 @@ export class TorrentEngine {
       priority: (raw.priority || 'Normal') as Priority,
       tags: [String(raw.category || 'Default'), isHttp ? 'HTTP-Direct' : 'BitTorrent', raw.libqrbit_enabled ? 'libqrbit' : 'Standard'],
       piecesCount: pieceCount,
-      completedPieces,
-      activePieces: donePiecesCount < pieceCount ? [donePiecesCount] : [],
+      completedPieces: [],
+      activePieces: [],
       healthPriorityMode: 'rarest_first',
       isHttpSegmented: isHttp,
       httpUrl: raw.url || undefined,
@@ -208,6 +207,7 @@ export class TorrentEngine {
       const stats = snapshot?.stats ?? (await apiClient.getSessionStatsRpc());
       const daemonLogs = snapshot?.logs ?? (await apiClient.getLogsRpc());
 
+      let torrentsChanged = false;
       if (Array.isArray(list)) {
         const daemonItems = list.map((item) => this.mapRustTransfer(item));
         const daemonMap = new Map<string, TorrentItem>();
@@ -290,7 +290,7 @@ export class TorrentEngine {
           }
         }
 
-        let torrentsChanged = updated.length !== this.torrents.length;
+        torrentsChanged = updated.length !== this.torrents.length;
         if (!torrentsChanged) {
           for (let i = 0; i < updated.length; i++) {
             if (updated[i] !== this.torrents[i]) {
@@ -345,17 +345,44 @@ export class TorrentEngine {
       }
 
       let logsChanged = false;
-      if (Array.isArray(daemonLogs) && daemonLogs.length > 0 && daemonLogs.length !== this.logs.length) {
-        this.logs = daemonLogs.slice().reverse().map((line, idx) => ({
-          id: `daemon-log-${idx}`,
-          timestamp: line.slice(1, 9) || '00:00:00',
-          type: line.includes('LIBQRBIT') ? 'LIBQRBIT' : line.includes('ERROR') ? 'THROTTLE' : 'INFO',
-          message: line,
-        }));
-        logsChanged = true;
+      if (Array.isArray(daemonLogs) && daemonLogs.length > 0) {
+        const newDaemonEntries: LogEntry[] = [];
+        for (let idx = 0; idx < daemonLogs.length; idx++) {
+          const line = String(daemonLogs[idx] ?? '');
+          if (!line) continue;
+          const dedupeKey = `${idx}:${line}`;
+          if (!this.seenDaemonLogs.has(dedupeKey)) {
+            this.seenDaemonLogs.add(dedupeKey);
+            const ts = line.startsWith('[') && line.length >= 10 ? line.slice(1, 9) : '00:00:00';
+            const type: LogEntry['type'] = line.includes('LIBQRBIT')
+              ? 'LIBQRBIT'
+              : line.includes('ERROR') || line.includes('Failed')
+              ? 'THROTTLE'
+              : line.includes('torrent') || line.includes('Torrent') || line.includes('magnet') || line.includes('librqbit')
+              ? 'TORRENT'
+              : 'INFO';
+            newDaemonEntries.push({
+              id: `daemon-log-${Date.now()}-${idx}`,
+              timestamp: ts,
+              type,
+              message: line,
+            });
+            if (type === 'THROTTLE') {
+              console.warn(`[FlowDown][Daemon] ${line}`);
+            } else {
+              console.info(`[FlowDown][Daemon] ${line}`);
+            }
+          }
+        }
+        if (newDaemonEntries.length > 0) {
+          this.logs = [...newDaemonEntries.reverse(), ...this.logs].slice(0, 300);
+          logsChanged = true;
+        }
       }
 
-      this.notify();
+      if (torrentsChanged || statsChanged || logsChanged) {
+        this.notify();
+      }
     } finally {
       this.syncInFlight = false;
     }
@@ -421,7 +448,15 @@ export class TorrentEngine {
         ((this.speedHistory[this.speedHistory.length - 1]?.downloadSpeed ?? 0) > 0 ||
           (this.speedHistory[this.speedHistory.length - 1]?.uploadSpeed ?? 0) > 0));
 
-    const interval = delayMs !== undefined ? delayMs : (hasActiveTraffic ? 1000 : 3000);
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    const interval =
+      delayMs !== undefined
+        ? delayMs
+        : isHidden
+        ? 10000
+        : hasActiveTraffic
+        ? 1000
+        : 3000;
 
     this.loopTimeoutId = window.setTimeout(async () => {
       try {
@@ -434,6 +469,13 @@ export class TorrentEngine {
 
   private startLoop() {
     if (this.loopTimeoutId !== null) return;
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          this.wakeLoop(true);
+        }
+      });
+    }
     this.scheduleLoop(1000);
   }
 
@@ -1558,7 +1600,12 @@ export class TorrentEngine {
       type,
       message,
     });
-    if (this.logs.length > 100) this.logs.pop();
+    if (this.logs.length > 300) this.logs.pop();
+    if (type === 'THROTTLE') {
+      console.warn(`[FlowDown][${type}][${timeStr}] ${message}`);
+    } else {
+      console.info(`[FlowDown][${type}][${timeStr}] ${message}`);
+    }
     this.notify();
   }
 }

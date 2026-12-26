@@ -122,6 +122,7 @@ pub struct DaemonEngine {
     rqbit_ids: Arc<RwLock<HashMap<String, usize>>>,
     parsed_torrents: Arc<RwLock<HashMap<String, ParsedTorrent>>>,
     logs: Arc<RwLock<Vec<String>>>,
+    last_missing_check_ms: Arc<AtomicU64>,
 }
 
 impl DaemonEngine {
@@ -133,7 +134,7 @@ impl DaemonEngine {
             session_downloaded: Arc::new(AtomicU64::new(0)),
             session_uploaded: Arc::new(AtomicU64::new(0)),
             libqrbit,
-            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.1.7 (RustCore)")),
+            http_downloader: Arc::new(HttpDownloader::new("FlowDown/2.2.0 (RustCore)")),
             http_controls: Arc::new(RwLock::new(HashMap::new())),
             swarm_controls: Arc::new(RwLock::new(HashMap::new())),
             rqbit_session: Arc::new(tokio::sync::RwLock::new(None)),
@@ -143,6 +144,7 @@ impl DaemonEngine {
                 "[INFO] FlowDown Rust core daemon initialized (Tokio async runtime).".to_string(),
                 "[LIBQRBIT] Ephemeral UDP stealth port hopping and QUIC envelope ready.".to_string(),
             ])),
+            last_missing_check_ms: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -350,7 +352,9 @@ impl DaemonEngine {
     pub async fn push_log(&self, line: String) {
         let mut logs = self.logs.write().await;
         let ts = Utc::now().format("%H:%M:%S");
-        logs.push(format!("[{}] {}", ts, line));
+        let formatted = format!("[{}] {}", ts, line);
+        eprintln!("[FlowDown] {}", formatted);
+        logs.push(formatted);
         if logs.len() > 250 {
             let drain = logs.len() - 250;
             logs.drain(0..drain);
@@ -1826,28 +1830,74 @@ impl DaemonEngine {
             }
         }
 
-        // 3. Inspect missing/deleted files for transfers with progress or completed
+        // 3. Inspect missing/deleted files (throttled to every 15s and offloaded to a blocking
+        // thread without holding the transfers write lock so HDDs / slow CPUs never stall RPC).
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let prev_ms = self.last_missing_check_ms.load(Ordering::Relaxed);
+        if now_ms.saturating_sub(prev_ms) >= 15_000
+            && self
+                .last_missing_check_ms
+                .compare_exchange(prev_ms, now_ms, Ordering::SeqCst, Ordering::Relaxed)
+                .is_ok()
         {
-            let mut transfers = self.transfers.write().await;
-            for t in transfers.values_mut() {
-                if t.downloaded > 0 || t.progress > 0.0 || t.status == "completed" || t.status == "seeding" {
-                    let missing = if t.files.len() > 1 {
-                        !t.save_path.exists()
-                            || !t.files.iter().any(|f| t.save_path.join(&f.path).exists())
-                    } else if let Some(first) = t.files.first() {
-                        let f1 = t.save_path.join(&first.path);
-                        let f2 = t.save_path.join(&t.name);
-                        !f1.exists() && !f2.exists() && !t.save_path.is_file()
+            let candidates: Vec<(String, PathBuf, String, Vec<String>, bool, bool)> = {
+                let transfers = self.transfers.read().await;
+                transfers
+                    .values()
+                    .map(|t| {
+                        let should_check = t.downloaded > 0
+                            || t.progress > 0.0
+                            || t.status == "completed"
+                            || t.status == "seeding";
+                        let file_paths = t.files.iter().map(|f| f.path.clone()).collect();
+                        (
+                            t.id.clone(),
+                            t.save_path.clone(),
+                            t.name.clone(),
+                            file_paths,
+                            should_check,
+                            t.is_missing,
+                        )
+                    })
+                    .collect()
+            };
+
+            let updates = tokio::task::spawn_blocking(move || {
+                let mut changed: Vec<(String, bool)> = Vec::new();
+                for (id, save_path, name, files, should_check, prev_missing) in candidates {
+                    let missing = if !should_check {
+                        false
+                    } else if files.len() > 1 {
+                        !save_path.exists() || !files.iter().any(|f| save_path.join(f).exists())
+                    } else if let Some(first) = files.first() {
+                        let f1 = save_path.join(first);
+                        let f2 = save_path.join(&name);
+                        !f1.exists() && !f2.exists() && !save_path.is_file()
                     } else {
-                        let f = t.save_path.join(&t.name);
-                        !f.exists() && !t.save_path.is_file()
+                        let f = save_path.join(&name);
+                        !f.exists() && !save_path.is_file()
                     };
-                    t.is_missing = missing;
-                    if missing {
-                        t.status_note = "Missing File.".to_string();
+                    if missing != prev_missing {
+                        changed.push((id, missing));
                     }
-                } else {
-                    t.is_missing = false;
+                }
+                changed
+            })
+            .await
+            .unwrap_or_default();
+
+            if !updates.is_empty() {
+                let mut transfers = self.transfers.write().await;
+                for (id, missing) in updates {
+                    if let Some(t) = transfers.get_mut(&id) {
+                        t.is_missing = missing;
+                        if missing {
+                            t.status_note = "Missing File.".to_string();
+                        }
+                    }
                 }
             }
         }

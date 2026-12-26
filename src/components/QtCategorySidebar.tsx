@@ -16,7 +16,7 @@ interface QtCategorySidebarProps {
   width?: number;
 }
 
-export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
+export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = React.memo(({
   torrents,
   selectedCategory,
   onSelectCategory,
@@ -282,4 +282,4 @@ export const QtCategorySidebar: React.FC<QtCategorySidebarProps> = ({
       </div>
     </div>
   );
-};
+});
