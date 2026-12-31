@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Globe, Folder, Loader2, Gauge, CheckCircle2, RefreshCw } from 'lucide-react';
+import { X, Globe, Folder, Loader2, Gauge, CheckCircle2, RefreshCw, AlertTriangle } from 'lucide-react';
 import { Priority, ObfuscationLevel } from '../../types';
 import { getDefaultDownloadPath } from '../../utils/detectOs';
 import { pickOsDirectory, formatProbedSize, formatExactBytes } from '../../utils/osFilePicker';
@@ -24,6 +24,21 @@ interface AddUrlModalProps {
 }
 
 type SegmentMode = 'auto' | '1' | '2' | '4' | '8' | '16' | '32';
+
+function detectTorrentInputInHttpModal(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^magnet:/i.test(trimmed)) {
+    return 'This is a BitTorrent Magnet link, not a direct HTTP/FTP URL. Please use "Torrent / Magnet" to add it instead.';
+  }
+  if (/\.torrent([?#].*)?$/i.test(trimmed)) {
+    return 'This is a .torrent file, not a direct HTTP/FTP download. Please use "Torrent / Magnet" to add it instead.';
+  }
+  if (/^[a-f0-9]{40}$/i.test(trimmed) || /^[a-z2-7]{32}$/i.test(trimmed)) {
+    return 'This looks like a BitTorrent Info Hash (BTIH). Please use "Torrent / Magnet" to add it instead.';
+  }
+  return null;
+}
 
 export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   isOpen,
@@ -75,7 +90,7 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
 
     const trimmedUrl = url.trim();
 
-    if (!trimmedUrl || !/^(https?|ftps?):\/\//i.test(trimmedUrl)) {
+    if (!trimmedUrl || !/^(https?|ftps?):\/\//i.test(trimmedUrl) || detectTorrentInputInHttpModal(trimmedUrl)) {
       setProbedBytes(0);
       setSupportsRange(null);
       setServerLatencyMs(null);
@@ -156,11 +171,16 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
       ? optimalProbe?.optimalSegments ?? 16
       : parseInt(segmentMode, 10) || 16;
 
+  const torrentMismatchError = detectTorrentInputInHttpModal(url);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (torrentMismatchError) return;
+    const trimmed = url.trim();
+    if (!trimmed) return;
     const bytes = probedBytes > 0 ? probedBytes : 0;
     onAdd({
-      url: resolvedStreamUrl || url.trim(),
+      url: resolvedStreamUrl || trimmed,
       name: name.trim() || 'download.bin',
       size: bytes,
       segmentsCount: resolvedSegmentsCount,
@@ -214,7 +234,7 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
               )}
             </label>
             <input
-              type="url"
+              type="text"
               required
               value={url}
               placeholder="https://example.com/archive.iso"
@@ -222,12 +242,27 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
                 const nextUrl = e.target.value;
                 setUrl(nextUrl);
                 setNameManuallyEdited(false);
-                const parts = nextUrl.split('/');
-                const last = parts[parts.length - 1];
-                if (last && last.includes('.')) setName(last.split('?')[0]);
+                if (!detectTorrentInputInHttpModal(nextUrl)) {
+                  const parts = nextUrl.split('/');
+                  const last = parts[parts.length - 1];
+                  if (last && last.includes('.')) setName(last.split('?')[0]);
+                }
               }}
-              className="w-full px-2.5 py-1.5 rounded bg-[var(--os-bg-content)] border border-[var(--os-border)] text-[var(--os-text)] focus:outline-none focus:border-[var(--os-accent)] font-mono text-[11px]"
+              className={`w-full px-2.5 py-1.5 rounded bg-[var(--os-bg-content)] border text-[var(--os-text)] focus:outline-none font-mono text-[11px] ${
+                torrentMismatchError
+                  ? 'border-[#CF222E] dark:border-rose-500 focus:border-[#CF222E] dark:focus:border-rose-500'
+                  : 'border-[var(--os-border)] focus:border-[var(--os-accent)]'
+              }`}
             />
+            {torrentMismatchError && (
+              <div
+                role="alert"
+                className="mt-1.5 flex items-start gap-2 px-2.5 py-2 rounded bg-[#FFEBE9] dark:bg-rose-500/10 border border-[#CF222E]/40 dark:border-rose-500/40 text-[#CF222E] dark:text-rose-300 text-[11px] leading-snug"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{torrentMismatchError}</span>
+              </div>
+            )}
           </div>
 
           {/* Save As Filename & Parallel Multi-Segment Dropdown */}
@@ -388,7 +423,8 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-1.5 rounded bg-[var(--os-accent)] hover:bg-[var(--os-accent-hover)] text-white text-xs font-semibold shadow-xs flex items-center gap-1.5"
+              disabled={Boolean(torrentMismatchError)}
+              className="px-5 py-1.5 rounded bg-[var(--os-accent)] hover:bg-[var(--os-accent-hover)] text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Start Download</span>
             </button>

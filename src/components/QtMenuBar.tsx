@@ -162,8 +162,8 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
       data-tauri-drag-region
       className="relative h-7 bg-[var(--os-bg-menubar)] border-b border-[var(--os-border)] text-[var(--os-text)] text-xs flex items-center px-1.5 select-none z-50 font-normal transition-colors"
     >
-      {/* macOS Traffic Lights on Left Side of Main UI */}
-      {osStyle === 'macos' && (
+      {/* macOS Traffic Lights only in non-Tauri web preview (Tauri desktop uses native macOS decorations) */}
+      {osStyle === 'macos' && !isTauriDesktop && (
         <div className="flex items-center gap-1.5 pl-1 pr-2.5 shrink-0">
           <button
             type="button"
@@ -213,7 +213,9 @@ export const QtMenuBar: React.FC<QtMenuBarProps> = ({
               className="w-full flex items-center justify-between px-3 py-1.5             hover:bg-[var(--os-bg-menu-hover)] active:bg-[var(--os-bg-menu-pressed)] hover:text-[var(--os-text)] dark:hover:text-white active:text-[#0F172A] dark:active:text-white rounded mx-1 w-[calc(100%-0.5rem)] text-left transition-colors"
             >
               <span>Add Torrent / Magnet Link...</span>
-              <span className="text-[10px] text-[var(--os-text-muted)] font-mono">Ctrl+O</span>
+              <span className="text-[10px] text-[var(--os-text-muted)] font-mono">
+                {osStyle === 'macos' ? '⌘O' : 'Ctrl+O'}
+              </span>
             </button>
             <button
               onClick={() => handleAction(onOpenAddUrl)}

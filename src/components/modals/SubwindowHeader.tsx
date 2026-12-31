@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { detectHostOs, OsStyle } from '../../utils/detectOs';
 
@@ -14,8 +14,8 @@ interface SubwindowHeaderProps {
 /**
  * OS-compliant subwindow / dialog title bar:
  * - macOS: Only the red close traffic light on the left side; centered title; no right-side buttons.
- * - Linux: Title & icon on the left; only the close button on the right side (no min/max on subwindows).
- * - Windows: Title & icon on the left; only the close button on the right side (no min/max on subwindows).
+ * - Linux (KDE Breeze / GNOME HIG): Centered title; only the circular close button on the right side.
+ * - Windows (Win11 Fluent): Left-aligned icon & title; only the close button on the right side.
  */
 export const SubwindowHeader: React.FC<SubwindowHeaderProps> = ({
   title,
@@ -30,6 +30,18 @@ export const SubwindowHeader: React.FC<SubwindowHeaderProps> = ({
     ((typeof document !== 'undefined' &&
       (document.documentElement.getAttribute('data-os') as OsStyle)) ||
       detectHostOs());
+
+  // Standard OS dialog convention: Escape closes the active subwindow
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   if (activeOs === 'macos') {
     return (
@@ -66,6 +78,39 @@ export const SubwindowHeader: React.FC<SubwindowHeaderProps> = ({
     );
   }
 
+  if (activeOs === 'linux') {
+    return (
+      <div
+        onMouseDown={onMouseDown}
+        className={`h-8 bg-[var(--os-bg-titlebar)] border-b border-[var(--os-border)] px-3 flex items-center justify-between font-semibold shrink-0 select-none relative ${
+          onMouseDown ? 'cursor-move' : ''
+        } ${className}`}
+      >
+        {/* Left spacer to keep title centered */}
+        <div className="w-5 shrink-0" />
+
+        {/* Center: Subwindow Title (KDE Breeze / GNOME HIG) */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-10">
+          <div className="flex items-center gap-1.5 truncate text-xs font-semibold text-[var(--os-text)]">
+            {icon}
+            <span className="truncate">{title}</span>
+          </div>
+        </div>
+
+        {/* Right: Circular close button on Linux subwindows */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close subwindow"
+          title="Close"
+          className="z-10 w-5 h-5 rounded-full flex items-center justify-center text-[var(--os-text-muted)] hover:bg-rose-600 hover:text-white transition-colors shrink-0"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       onMouseDown={onMouseDown}
@@ -73,23 +118,19 @@ export const SubwindowHeader: React.FC<SubwindowHeaderProps> = ({
         onMouseDown ? 'cursor-move' : ''
       } ${className}`}
     >
-      {/* Left: Icon + Title */}
+      {/* Left: Icon + Title (Windows 11 / Win32 convention) */}
       <div className="flex items-center gap-2 truncate pr-2">
         {icon}
         <span className="truncate text-xs font-semibold text-[var(--os-text)]">{title}</span>
       </div>
 
-      {/* Right: Only Close button on Linux & Windows subwindows */}
+      {/* Right: Only Close button on Windows subwindows */}
       <button
         type="button"
         onClick={onClose}
         aria-label="Close subwindow"
         title="Close"
-        className={
-          activeOs === 'linux'
-            ? 'w-5 h-5 rounded-full flex items-center justify-center text-[var(--os-text-muted)] hover:bg-rose-600 hover:text-white transition-colors shrink-0'
-            : 'w-6 h-5 rounded-xs flex items-center justify-center text-[var(--os-text-muted)] hover:bg-rose-600 hover:text-white transition-colors shrink-0'
-        }
+        className="w-6 h-5 rounded-xs flex items-center justify-center text-[var(--os-text-muted)] hover:bg-rose-600 hover:text-white transition-colors shrink-0"
       >
         <X className="w-3.5 h-3.5" />
       </button>

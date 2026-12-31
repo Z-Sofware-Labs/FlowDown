@@ -104,18 +104,29 @@ export const QtTitleBar: React.FC<QtTitleBarProps> = ({
           />
         )}
 
-        {/* Clean Application Title Only */}
-        <span className="font-semibold text-[11px] truncate text-[var(--os-text)] flex items-center gap-1.5">
-          {osStyle === 'macos' && (
-            <img
-              src="/assets/aistudio/2_b40fbc92.png"
-              alt="FlowDown"
-              className="w-3.5 h-3.5 rounded object-cover shrink-0"
-            />
-          )}
-          <span>FlowDown 2.2.0</span>
-        </span>
+        {/* Windows: Left-aligned Application Title */}
+        {osStyle === 'windows' && (
+          <span className="font-semibold text-[11px] truncate text-[var(--os-text)] flex items-center gap-1.5">
+            <span>FlowDown 2.2.1</span>
+          </span>
+        )}
       </div>
+
+      {/* macOS & Linux: Centered Application Title */}
+      {(osStyle === 'macos' || osStyle === 'linux') && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-24">
+          <span className="font-semibold text-[11px] truncate text-[var(--os-text)] flex items-center gap-1.5">
+            {osStyle === 'macos' && (
+              <img
+                src="/assets/aistudio/2_b40fbc92.png"
+                alt="FlowDown"
+                className="w-3.5 h-3.5 rounded object-cover shrink-0"
+              />
+            )}
+            <span>FlowDown 2.2.1</span>
+          </span>
+        </div>
+      )}
 
       {/* ========================================================= */}
       {/* RIGHT SECTION: Native Min, Max/Restore & Close Buttons     */}

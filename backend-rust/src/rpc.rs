@@ -96,7 +96,7 @@ impl RpcDispatcher {
             "core.getVersion" => Ok(json!({
                 "daemon": "flowdownd",
                 "app": "FlowDown",
-                "version": "2.2.0",
+                "version": "2.2.1",
                 "protocol": "jsonrpc-2.0",
                 "os": std::env::consts::OS,
                 "arch": std::env::consts::ARCH
@@ -1086,8 +1086,8 @@ impl RpcDispatcher {
             "system.updates.check" => Ok(json!({
                 "success": true,
                 "app": "FlowDown",
-                "currentVersion": "2.2.0",
-                "latestVersion": "2.2.0",
+                "currentVersion": "2.2.1",
+                "latestVersion": "2.2.1",
                 "channel": "stable",
                 "isUpToDate": true,
                 "releaseDate": "2026-11-19",
